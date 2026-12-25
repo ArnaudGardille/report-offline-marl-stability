@@ -1,11 +1,11 @@
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-%%% AAMAS-2024 paper -- Conformal Replay for Off-Policy MARL
+%%% Preprint -- Conformal Replay for Off-Policy MARL
 %%% Built on the official AAMAS-2024 sigconf template.
 %%% Switch to the anonymous variant below for double-blind submission.
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-\documentclass[sigconf]{aamas}
-%\documentclass[sigconf,anonymous]{aamas} % <- use this one for submission
+\documentclass[sigconf,nonacm]{aamas}
+%\documentclass[sigconf,nonacm,anonymous]{aamas} % <- use this one for submission
 
 \usepackage{balance}      % for balancing columns on the final page
 \usepackage{amsmath}
@@ -16,17 +16,9 @@
 
 \graphicspath{{imgs/}{imgs/results/}{imgs/new_results/}{imgs/logo/}{code/results/}}
 
-%%% AAMAS-2024 copyright block (do not change!)
-\setcopyright{ifaamas}
-\acmConference[AAMAS '24]{Proc.\@ of the 23rd International Conference
-on Autonomous Agents and Multiagent Systems (AAMAS 2024)}{May 6 -- 10, 2024}
-{Auckland, New Zealand}{N.~Alechina, V.~Dignum, M.~Dastani, J.S.~Sichman (eds.)}
-\copyrightyear{2024}
-\acmYear{2024}
-\acmDOI{}
-\acmPrice{}
-\acmISBN{}
-\acmSubmissionID{<<EasyChair submission id>>}
+%%% Preprint: not published at any venue. Restore the venue's block on acceptance.
+\setcopyright{none}
+\acmConference[Preprint]{Preprint}{}{}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %%% Author-defined commands
@@ -78,22 +70,22 @@ agents' \emph{current} policies and study it with conformal prediction: a
 distribution-free non-conformity score, calibrated on fresh transitions into
 $p$-values, measuring how surprising a transition is under the present (or, when
 policies are unavailable, under a model of the currently perceived dynamics).
-Three findings follow. \emph{Theory}: the value off-policy MARL targets is a
-perceived best-response value, and reweighting replay towards
-currently-compatible transitions computes the best response of a
-\emph{support-starved} perceived MDP---so naively \emph{filtering} for
-compatibility can move the fixed point away from the optimum by starving
-exploration, which we confirm empirically. \emph{Certified replay}: where the
-importance ratio is available, $\rho$-weighted conformal and time-decay
-calibration \emph{correct} the replay distribution with finite-sample guarantees
-instead of filtering it. \emph{Detection} (our most robust contribution): a
-conformal test martingale flags when the perceived environment has drifted, with
-an \emph{anytime} false-alarm guarantee via Ville's inequality, and drives a
-two-channel controller whose frozen alarm preserves the guarantee while an
-adaptive channel reads the drift rate; on standard cooperative benchmarks it
-detects co-learner drift faster than a TD-error heuristic at matched false-alarm,
-and the same martingale \emph{certifies} the replay correction. We study the
-approach on controlled environments built to isolate perceived non-stationarity.
+We report three results. \emph{Selection}: replaying preferentially the
+currently-compatible transitions changes which partner behaviour each action is
+evaluated against, and can remove part of the support altogether. On a
+coordination bandit, rank-based conformal selection makes about a fifth of the seeds
+collapse to a poor consensus that uniform replay avoided in all our runs.
+\emph{Correction}: where the importance ratio is available, $\rho$-weighted
+conformal and time-decay calibration restore the validity of the $p$-values under
+a known shift; we check this on synthetic score streams, not inside training.
+\emph{Detection}: a conformal test martingale flags drift of the perceived
+environment. Its anytime false-alarm bound requires conditionally valid
+$p$-values; we show that a frozen calibration set does not provide them, and give
+a finite-sample margin that does for independent scores. After an abrupt scripted
+partner swap the detector fires on $8/8$ seeds in MPE and $7/8$ in Overcooked,
+with a delay that grows with the length of the calm period before the swap.
+Flushing the buffer on an alarm did not improve return. We study the approach on
+controlled environments built to isolate perceived non-stationarity.
 \end{abstract}
 
 \ccsdesc[500]{Computing methodologies~Multi-agent reinforcement learning}
@@ -138,51 +130,44 @@ The key observation of this paper is that \emph{old does not imply useless}. A
 stored transition is harmful only insofar as the joint action taken by the other
 agents in it is \emph{implausible under their current policies}. If their stored
 behaviour is still compatible with what they would do now, the transition is as
-informative as a fresh one. The problem of reusing the past therefore becomes one
-of \emph{measuring each transition's conformity to the present}---and, as we will
-show, using that signal to \emph{detect} when the buffer has drifted and to
-\emph{correct} the replay distribution, rather than merely to \emph{filter} it,
-which can backfire by starving exploration.
+informative as a fresh one. This suggests \emph{measuring each transition's
+conformity to the present}. We study three uses of that signal: \emph{detecting}
+that the buffer has drifted, \emph{correcting} the calibration under a known shift,
+and \emph{selecting} compatible transitions, which can backfire.
 
 Prior work makes this concrete through an importance-sampling ratio between the
 current and past probabilities of the other agents'
-actions~\cite{foerster2017stabilising}. We revisit that idea, fix its
-mathematical formulation, and show that the ratio is often either
-\emph{unavailable} (partial observability, continuous actions, parametric
-exploration, black-box teammates) or \emph{numerically unstable} (its variance
-explodes). We then replace the explicit ratio by a \emph{calibrated,
-distribution-free measure of conformity} drawn from conformal
+actions~\cite{foerster2017stabilising}. We revisit that idea, state its
+change of measure explicitly, and recall that the ratio can be
+\emph{unavailable} (unstored histories, parametric exploration, black-box
+teammates) or \emph{numerically unstable} (its variance grows with the number of
+agents). We then study a \emph{calibrated,
+distribution-free measure of conformity} instead, drawn from conformal
 prediction~\cite{vovk2005algorithmic,angelopoulos2023gentle}.
 
 \paragraph{Contributions.}
 \begin{enumerate}
   \item \textbf{Theory.} We formalise the value off-policy MARL implicitly targets
   as a \emph{perceived best-response value} under a quasi-stationary approximation
-  (Section~\ref{sec:formulation}, Appendix~\ref{app:br}), and prove a
-  \emph{support-starvation} result: reweighting replay towards currently-compatible
-  transitions computes the best response of a support-\emph{starved} perceived MDP,
-  matching the true best response only for exact-ratio soft weights with full
-  support---so naive compatibility \emph{filtering} can move the fixed point away
-  from the optimum (Theorem~\ref{thm:starvation}).
-  \item \textbf{Certified replay.} We give a corrected account of importance-ratio
-  reweighting (change-of-measure and its support condition, the heavy-tailed
-  instability of direct loss correction, and the self-normalised nature of ratio
-  prioritisation), and turn it into \emph{calibrated} corrections with
-  finite-sample validity---$\rho$-weighted conformal $p$-values and time-decay
-  calibration---that \emph{correct} the replay distribution rather than merely
-  filter it (Sections~\ref{sec:formulation}, \ref{sec:certified}).
-  \item \textbf{Detection (headline).} We introduce a conformal \emph{test
-  martingale} that detects drift of the perceived environment with an \emph{anytime}
-  false-alarm guarantee via Ville's inequality, and a two-channel controller whose
-  frozen channel preserves that guarantee while an adaptive channel reads the drift
-  rate (Section~\ref{sec:detection}). The same martingale \emph{certifies} the
-  replay correction---its growth rate bounds the selector's coverage gap
-  (Lemma~\ref{lem:certify}).
-  \item \textbf{Experiments.} On a diagnostic bandit and standard cooperative
-  JaxMARL benchmarks, compatibility \emph{selection} starves exploration (confirming
-  Theorem~\ref{thm:starvation}), whereas \emph{detection} flags co-learner drift
-  faster than a TD-error heuristic at matched false-alarm
-  (Section~\ref{sec:experiments}).
+  (Section~\ref{sec:formulation}, Appendix~\ref{app:br}), and describe what
+  reweighted replay learns instead: it evaluates each action against a
+  \emph{reweighted} partner law, on whatever support the weights retain. Exact-ratio
+  weights recover the current partners; a compatibility filter in general does not
+  (Theorem~\ref{thm:starvation}).
+  \item \textbf{Correction under a known shift.} We give a corrected account of
+  importance-ratio reweighting (change of measure and its support condition, the
+  heavy-tailed instability of direct loss correction, and the self-normalised nature
+  of ratio prioritisation), and transfer $\rho$-weighted conformal $p$-values and
+  time-decay calibration to replayed transitions
+  (Sections~\ref{sec:ratio}, \ref{sec:certified}).
+  \item \textbf{Detection.} We use a conformal \emph{test martingale} to detect drift
+  of the perceived environment. We state when its anytime false-alarm bound holds,
+  show that a frozen calibration set breaks it, and give a margin that restores it
+  for independent scores (Section~\ref{sec:detection}).
+  \item \textbf{Experiments.} On a diagnostic bandit, compatibility selection
+  collapses some seeds; an ablation attributes this to rank-based selection. On MPE
+  and Overcooked we report detection delays next to a TD-error detector, without a
+  uniform winner (Section~\ref{sec:experiments}).
 \end{enumerate}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -326,18 +311,19 @@ For any integrable $f$,
 \end{equation}
 \emph{provided the support condition}
 $\supp\picur(\cdot\mid s)\subseteq\supp\pipast(\cdot\mid s)$ holds. With
-unmasked $\epsilon$-greedy exploration every action keeps positive probability,
-so $\rho$ is finite; but when actions are \emph{masked} (as in our Water-Bomber
-environment) the past support can miss actions that are likely now, and $\rho$
-diverges. This is not a numerical detail---it is where the method breaks.
+$\epsilon$-greedy exploration and $\epsilon>0$, every available action keeps
+positive probability, so $\rho$ is finite. State-dependent action \emph{masks} do
+not break this: the mask is a function of the stored state $s$, so the past and
+current policies share the same available actions there. The condition fails when
+the past policy gave zero probability to an action that is now possible, for
+instance under a deterministic past policy, and $\rho$ is simply unavailable when
+the policies cannot be queried at the stored inputs.
 
 \paragraph{Direct loss correction is unbiased but unstable.}
 Multiplying each squared TD error by $\rho_i$ yields an unbiased estimate of
 \eqref{eq:loss-ideal}. Unfortunately $\rho$ is a ratio of products of small
 probabilities over several agents; it is heavy-tailed, and a single large
-$\rho_i$ produces a gradient spike. This is the empirically observed
-instability~\cite{foerster2017stabilising} that we revisit in
-Section~\ref{sec:experiments}.
+$\rho_i$ can produce a gradient spike~\cite{foerster2017stabilising}.
 
 \paragraph{Prioritisation is self-normalised, not unbiased.}
 Instead of multiplying the loss, one can \emph{sample} transition $i$ with
@@ -362,10 +348,9 @@ the distribution without correction'': we do the latter, on purpose.
 Computing $\rho_i$ requires (i)~storing or recomputing $\pipasti(\umai\mid s_i)$
 and (ii)~evaluating $\picur(\umai\mid s_i)$. This is feasible only for
 \emph{queryable, discrete} policies with shared support. It fails for partially
-observable agents (whose policies condition on histories), continuous actions
+observable agents whose histories are not stored, continuous actions
 (densities, not masses), parametric or noisy exploration, and black-box or
-human teammates. These are exactly the realistic cases. We now replace the ratio
-by a quantity that survives all of them.
+human teammates. We now introduce a score that can be defined without the ratio.
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Conformal Replay}
@@ -442,7 +427,11 @@ p_i=\frac{1+\big|\{\,j:\;A_j^{\mathrm{cal}}\ge A_i\,\}\big|}{n+1}\in(0,1].
 A small $p_i$ means $\tau_i$ is more non-conforming than almost all fresh
 transitions. Under the null hypothesis that $\tau_i$ is exchangeable with the
 calibration sample (its other-agent behaviour conforms to the present), $p_i$ is
-(super-)uniform on $(0,1]$~\cite{vovk2005algorithmic}. The construction is
+super-uniform on $(0,1]$~\cite{vovk2005algorithmic}: $\mathbb{P}(p_i\le u)\le u$,
+where the probability also averages over the draw of $\Ccal$. Without ties it is
+uniform on the grid $\{1/(n+1),\dots,1\}$; with ties it is conservative. Our policy scores are heavily tied, because under
+$\epsilon$-greedy play most transitions have every other agent acting greedily, so
+the $p$-values pile up near $1$ (Section~\ref{sec:experiments}). The construction is
 \emph{distribution-free}: it inherits no Gaussian or zero-mean assumption from
 the score. When precision matters, a Mondrian / state-conditional variant
 restricts the calibration set to transitions whose $(s,u_a)$ falls in the same
@@ -467,8 +456,7 @@ mini-batch size $B$, score $A(\cdot)$
 \While{training}
   \State refresh $\Ccal$ with recent on-policy transitions; compute
   $\{A^{\mathrm{cal}}_j\}$
-  \State sample a large batch $\{\tau_i\}_{i=1}^{L}$ from $\Dcal$ (uniformly or
-  with PER)
+  \State sample a large batch $\{\tau_i\}_{i=1}^{L}$ uniformly from $\Dcal$
   \State compute scores $A_i=A(\tau_i)$ and $p$-values $p_i$ via \eqref{eq:pvalue}
   \State set weights $w_i\propto p_i$ (or $w_i\propto\indic{p_i\ge\alpha}$);
   subsample $B$ indices $\sim w$
@@ -479,18 +467,19 @@ mini-batch size $B$, score $A(\cdot)$
 \end{algorithm}
 
 \paragraph{Relation to the importance ratio.} With the exact score
-\eqref{eq:score-ratio}, conformal selection recovers a \emph{rank-stabilised}
-form of the importance prioritisation of \citet{foerster2017stabilising}: a high
-$\rho$ gives a low $A$, hence a high conformity $p$-value and a high selection
-weight. The difference is that the conformal calibration uses only the
-\emph{rank} of $A_i$ among fresh transitions, so the scale of $\rho$---and its
-heavy right tail (Section~\ref{sec:ratio})---no longer destabilises training. The
-ratio-free score~\eqref{eq:score-policy} and the model-based score extend the
-same rule to the cases where $\rho$ cannot be computed.
+\eqref{eq:score-ratio}, a high $\rho$ gives a low $A$, hence a high $p$-value and a
+high selection weight. Using only the \emph{rank} of $A_i$ among fresh transitions
+bounds the weights and removes the heavy right tail of $\rho$
+(Section~\ref{sec:ratio}), but it also discards the magnitude of $\rho$: weights
+$w_i\propto p_i$ are \emph{not} importance weights and do not target $\picur$.
+Moreover, freshly collected calibration transitions have $\pipast\approx\picur$,
+hence $\rho\approx1$, so their scores are nearly constant and the rank mostly
+records whether $\rho_i$ is above or below $1$. When $\rho$ is available and an
+unbiased target is wanted, use it directly as the weight.
 
 \paragraph{What is and is not corrected.} As in \eqref{eq:snis}, this selection
 \emph{deliberately} reshapes the training distribution towards the current
-perceived MDP; it is a calibrated heuristic reweighting, not an unbiased
+perceived MDP; it is a heuristic reweighting, not an unbiased
 estimator, and---like every action-level scheme---it does not correct the
 state-visitation $d^{\mathrm{past}}(s)$. We do not over-claim beyond this.
 
@@ -512,8 +501,11 @@ M_t^{\varepsilon}=\prod_{j=1}^{t}\varepsilon\,p_j^{\varepsilon-1},
 M_t=\int_0^1\prod_{j=1}^{t}\varepsilon\,p_j^{\varepsilon-1}\,\mathrm{d}\varepsilon .
 \end{equation}
 If, under the null $H_0$ (no drift), the $p_j$ are conditionally super-uniform
-given the past, then $(M_t)_{t\ge0}$ is a non-negative martingale with
-$M_0=1$ and $\mathbb{E}_{H_0}[M_t]=1$ (Appendix~\ref{app:martingale}). Ville's
+given the past, then $(M_t)_{t\ge0}$ is a non-negative supermartingale with
+$M_0=1$ and $\mathbb{E}_{H_0}[M_t]\le1$ (Appendix~\ref{app:martingale}), and a
+martingale when they are exactly uniform. The integral may be replaced by any
+mixture over $\varepsilon$; we use the uniform mixture over a finite grid
+$\mathcal{E}=\{0.1,0.2,\dots,0.9\}$. Ville's
 inequality then bounds the \emph{anytime} false-alarm probability,
 \begin{equation}
 \label{eq:ville}
@@ -521,46 +513,73 @@ inequality then bounds the \emph{anytime} false-alarm probability,
 \end{equation}
 so raising an alarm when $M_t\ge1/\delta$ controls the probability of \emph{ever}
 falsely declaring drift by $\delta$, with no need to fix a horizon
-(Algorithm~\ref{alg:detect}).
+(Algorithm~\ref{alg:detect}). The bound covers the first alarm; each reset starts a
+new test with its own error budget $\delta$.
 
 \begin{algorithm}[t]
 \caption{Conformal Drift Detection (per agent $a$)}
 \label{alg:detect}
 \begin{algorithmic}[1]
-\Require calibration set $\Ccal$, level $\delta$, mixing over $\varepsilon$
-\State $M\gets1$
+\Require calibration set $\Ccal$, level $\delta$, finite grid $\mathcal{E}\subset(0,1)$
+\State $L_\varepsilon\gets0$ for each $\varepsilon\in\mathcal{E}$
 \For{each newly observed transition $\tau_t$}
   \State compute $A_t=A(\tau_t)$ and $p_t$ via \eqref{eq:pvalue} against $\Ccal$
-  \State $M\gets M\cdot\int_0^1\varepsilon\,p_t^{\varepsilon-1}\,\mathrm{d}\varepsilon$
+  \State $L_\varepsilon\gets L_\varepsilon+\log\varepsilon+(\varepsilon-1)\log p_t$
+  for each $\varepsilon\in\mathcal{E}$
+  \State $M\gets|\mathcal{E}|^{-1}\sum_{\varepsilon\in\mathcal{E}}e^{L_\varepsilon}$
+  \Comment{mixture of products}
   \If{$M\ge1/\delta$}
-    \State \textbf{declare drift}: refresh $\Ccal$, down-weight/flush $\Dcal$,
-    reset $M\gets1$
+    \State \textbf{declare drift}: refresh $\Ccal$ and reset
+    $L_\varepsilon\gets0$ for each $\varepsilon$
   \EndIf
 \EndFor
 \end{algorithmic}
 \end{algorithm}
 
-\paragraph{Honest statement of guarantees.} The bound \eqref{eq:ville} is
-\emph{exact} only when the $p_t$ are conditionally super-uniform under $H_0$. In
-RL this requires care: transitions are temporally dependent and the agent's own
-policy shapes the state distribution. We distinguish three regimes. \emph{(i)}
-With an exact perceived model, or with inductive conformal calibration that
-preserves exchangeability~\cite{volkhonskiy2017inductive}, conditional validity
-holds and \eqref{eq:ville} is rigorous. \emph{(ii)} With a held-out
-in-distribution calibration set we obtain marginal validity, which degrades if
-deployment visits regions under-represented in calibration. \emph{(iii)}
-Otherwise the threshold is tuned on nominal trajectories for an acceptable
-empirical false-alarm rate. We report which regime we are in rather than claiming
-the strongest one by default.
+\paragraph{When the guarantee holds.} The bound \eqref{eq:ville} requires the $p_t$
+to be super-uniform \emph{conditionally on the past}. We distinguish three regimes.
 
-\subsection{Use 3: Certifying a replayed batch under a known shift}
+\emph{(i) Online calibration.} If the scores are exchangeable under $H_0$ and each
+$p_t$ ranks $A_t$ among \emph{all} scores seen so far, with randomised ties, the
+$p_t$ are independent and uniform~\cite{vovk2003testing} and \eqref{eq:ville} holds.
+
+\emph{(ii) Frozen calibration.} If $\Ccal$ is drawn once and reused, the $p$-values
+\eqref{eq:pvalue} are super-uniform on average over $\Ccal$ but not conditionally on
+the set actually drawn. The same calibration error recurs at every step and the
+wealth compounds it, so \eqref{eq:ville} can fail. For independent, continuous
+scores and $\delta=0.05$, the false-alarm rate over $1{,}500$ null streams reaches
+$0.116$ after $3{,}000$ steps with $n=320$, and $0.063$ with $n=960$. A margin
+repairs this. For $\delta'<\delta$, replace $p_t$ by
+\begin{equation}
+\label{eq:margin}
+\tilde p_t=\min\!\Big(1,\;p_t+\sqrt{\tfrac{\ln(1/\delta')}{2n}}\Big)
+\end{equation}
+and alarm at $M_t\ge1/(\delta-\delta')$. If calibration and null scores are i.i.d.,
+the probability of ever raising a false alarm is at most $\delta$
+(Appendix~\ref{app:martingale}). The price is power: with $\delta'=0.025$ and
+$n=320$ we observe no false alarm in the same setting, but the median delay on a
+strong drift rises from $4$ to $14$ steps.
+
+\emph{(iii) Dependent streams.} RL transitions are temporally dependent and the
+agent's own policy shapes the states it visits. Neither argument above then applies,
+and the false-alarm rate can only be assessed empirically.
+
+\noindent Our experiments on RL streams use a frozen calibration set
+\emph{without} the margin \eqref{eq:margin}. They fall under (ii) and (iii), so
+$\delta$ is there a nominal level, not a guarantee.
+
+\paragraph{Delay depends on the calm period.} Under $H_0$ with conservative
+$p$-values the wealth \emph{decreases} steadily, and a later drift must first win
+back what was lost. Since Algorithm~\ref{alg:detect} restarts only after an alarm,
+its delay grows with the time elapsed before the change. Detectors that restart
+continuously avoid this, at the price of a guarantee on the average time between
+false alarms instead of \eqref{eq:ville}; we do not evaluate them here.
+
+\subsection{Use 3: Valid $p$-values under a known shift}
 \label{sec:certified}
 The $p$-values of \eqref{eq:pvalue} are valid only while the calibration set is
-exchangeable with the scored transitions. When the others' policies have
-\emph{measurably} shifted---after the detector of Section~\ref{sec:detection}
-fires, or whenever the ratio $\rho$ is itself available---we can \emph{certify}
-validity rather than assume it, with two classical corrections that transfer
-directly to the replay stream. \emph{(i) Covariate-shift weighting.} If the shift
+exchangeable with the scored transitions. When the shift is known or can be
+bounded, two classical corrections apply. \emph{(i) Covariate-shift weighting.} If the shift
 is captured by a likelihood ratio $w=\rho=\picur/\pipast$, the \emph{weighted}
 conformal $p$-value~\cite{tibshirani2019conformal}
 \begin{equation}
@@ -569,127 +588,130 @@ p_i=\sum_{j}\tilde w_j\,\indic{A^{\mathrm{cal}}_j\ge A_i}+\tilde w_{\mathrm{test
 \qquad
 \tilde w_j=\frac{w_j}{\textstyle\sum_k w_k+w_{\mathrm{test}}},
 \end{equation}
-restores super-uniformity with respect to the \emph{shifted} (current) law.
+restores super-uniformity with respect to the \emph{shifted} (current) law, provided
+$\rho$ is known exactly and the points are independent.
 \emph{(ii) Time-decay (NexCP).} When the drift is gradual and the ratio is
 unavailable, geometric weights $w_i=\rho_{\mathrm{decay}}^{\,n-i}$ that
 down-weight older calibration points give the non-exchangeable conformal
 $p$-value of \citet{barber2023beyond}, whose coverage obeys the one-sided
-guarantee $\text{miscoverage}\le\alpha+\sum_i\tilde w_i\,d_{\mathrm{TV},i}$. Both keep the
-selection and detection machinery \emph{certified} under quantified drift---the
-constructive counterpart of the coverage gap bounded in
-Section~\ref{sec:theory}---and we validate them in Section~\ref{sec:experiments}.
+guarantee $\text{miscoverage}\le\alpha+\sum_i\tilde w_i\,d_{\mathrm{TV},i}$, where
+$d_{\mathrm{TV},i}$ is the total variation between the data and the data with
+calibration point $i$ and the test point swapped. These are statements about
+$p$-values, not about the value function learned from the replayed batch. We check
+them on synthetic score streams (Section~\ref{sec:experiments}); neither correction
+is used inside a training loop in this paper.
 
-\subsection{Theoretical analysis: when selection starves, and how detection
-certifies it}
+\subsection{Theoretical analysis: what reweighted replay learns}
 \label{sec:theory}
-We make two things precise: \emph{(i)}~why biasing replay towards
-currently-compatible transitions can move the learned fixed point \emph{away}
-from the best response, and \emph{(ii)}~in what sense the test martingale of
-Section~\ref{sec:detection} \emph{certifies} the selection rule of
-Section~\ref{sec:selection}.
+We make precise \emph{(i)}~what reweighting the buffer changes in the learned value,
+and \emph{(ii)}~how the drift seen by the detector relates to the validity of the
+selector's $p$-values.
 
-\paragraph{Setup.} Fix $\picur$, so the perceived MDP $\mathcal{M}_a(\picur)$ is
-stationary (Appendix~\ref{app:br}). Use linear features
-$Q_\theta(s,u_a)=\phi(s,u_a)^\top\theta$ with $\Phi$ of full column rank---taken
-\emph{tabular or $\mathcal{S}_w$-local} for the cleanest statements below, since a
-general $\Phi$ couples in off-support next-state features through the bootstrap. A
-buffer measure $\mu$ over $(s,u_a)$ is reweighted by conformal weights
-$w_i=g(p_i)\ge0$ (soft $w_i\propto p_i$, or the hard filter
-$w_i=\indic{p_i\ge\alpha}$); write the effective $(s,u_a)$-marginal $\dw\propto
-w\cdot\mu$, $\Dw=\mathrm{diag}(\dw)$, and the $\Dw$-weighted projection
-$\Pi_{\Dw}=\Phi(\Phi^\top\Dw\Phi)^{-1}\Phi^\top\Dw$. We write the reweighted
-operator with the \emph{current} kernel $P^{\picur}$ and reward $\bar r^{\picur}$;
-this presupposes the exact-ratio correction (Theorem~\ref{thm:starvation}(iii)).
-Under ratio-free scores~\eqref{eq:score-policy} or hard filtering the replayed
-$(s',r)$ instead follow $\pipast$, so the effective kernel is the \emph{past}
-one---a second bias compounding the support effect below.
+\paragraph{Setup.} Replay draws $(s,u_a,\uma)$ from a buffer measure $\mu$ and
+$(r,s')$ from the environment. Weights $w(s,u_a,\uma)\ge0$ reshape it into the
+marginal $\dw(s,u_a)\propto\sum_{\uma}\mu(s,u_a,\uma)\,w(s,u_a,\uma)$ and, where
+$\dw>0$, the \emph{effective partner law}
+\begin{equation}
+\label{eq:effective-law}
+\pi^{w}(\uma\mid s,u_a)\;\propto\;\mu(\uma\mid s,u_a)\,w(s,u_a,\uma).
+\end{equation}
+Let $P^{w},\bar r^{w}$ be the perceived kernel and reward obtained by averaging over
+$\pi^{w}$, and $\Dw=\mathrm{diag}(\dw)$.
 
-\begin{proposition}[Reweighted fixed point]
+\begin{proposition}[Reweighted policy evaluation]
 \label{prop:fixedpoint}
-Let $A_w:=\Phi^\top\Dw(I-\gamma P^{\picur})\Phi$ and $b_w=\Phi^\top\Dw\,\bar
-r^{\picur}$. If $A_w$ is positive definite, conformal-reweighted semi-gradient TD
-converges to the unique fixed point $\theta_w=A_w^{-1}b_w$, solving
-$\Phi\theta_w=\Pi_{\Dw}\,\Bop^{\mathrm{BR}}_{\picur}(\Phi\theta_w)$; if $A_w$ is
-merely nonsingular the fixed point exists and is unique but the iteration need not
-converge to it. A \emph{sufficient} (not necessary~\citep{kolter2011fixed})
-condition for $\Pi_{\Dw}\Bop^{\mathrm{BR}}_{\picur}$ to be a $\gamma$-contraction in
-$\lVert\cdot\rVert_{\Dw}$ is that $\dw$ be stationary for $P^{\picur}$; conformal
-reweighting deliberately violates it, so contraction---and hence boundedness of the
-off-distribution fixed point~\citep{kolter2011fixed,tsitsiklis1997analysis}---is not
-guaranteed, and restoring it requires an emphatic
-reweighting~\citep{sutton2016emphatic}.
+Fix a policy $\pi_a$ for agent $a$ and let $P^{w,\pi_a}$ be the state-action kernel
+that follows $P^{w}$ and then $\pi_a$. Take linear values
+$Q_\theta=\Phi\theta$ and let $A_w=\Phi^\top\Dw(I-\gamma P^{w,\pi_a})\Phi$ and
+$b_w=\Phi^\top\Dw\,\bar r^{w}$. If $x^\top A_wx>0$ for all $x\neq0$, expected
+semi-gradient TD(0) with a small enough step size converges to
+$\theta_w=A_w^{-1}b_w$, the unique solution of
+$\Phi\theta=\Pi_{\Dw}(\bar r^{w}+\gamma P^{w,\pi_a}\Phi\theta)$, where $\Pi_{\Dw}$ is
+the $\Dw$-weighted projection. A sufficient condition is that $\dw$ be positive and
+stationary for $P^{w,\pi_a}$~\citep{tsitsiklis1997analysis}; reweighting generally
+violates it, and restoring stability then requires, for instance, emphatic
+weights~\citep{sutton2016emphatic}.
 \end{proposition}
+\noindent\emph{Proof: Appendix~\ref{app:starvation}.} This is a statement about
+\emph{evaluating} a fixed policy. IQL instead bootstraps on
+$\max_{u_a'}Q(s',u_a')$, which is not linear in $\theta$, so the closed form
+$A_w^{-1}b_w$ does not describe its fixed points. The exception is $\gamma=0$, which
+covers one-step problems such as Simultaneous-Attack.
 
-\begin{theorem}[Support starvation]
+\begin{theorem}[Effect of reweighting: support and partner law]
 \label{thm:starvation}
-Let $\mathcal{S}_w=\supp(\dw)\subseteq\supp(\mu)=\mathcal{S}$, with $\Phi$ tabular
-or $\mathcal{S}_w$-local.
-\emph{(i)}~$\theta_w$ depends on $\mathcal{M}_a(\picur)$ only through the rows of
-$A_w,b_w$ indexed by $\mathcal{S}_w$ (entries off $\mathcal{S}_w$ vanish).
-\emph{(ii)}~Hence $\Phi\theta_w$ solves the $\Dw$-weighted projected Bellman
-equation supported on $\mathcal{S}_w$---the best response of the sub-MDP retaining
-$\mathcal{S}_w$; if an optimal best-response trajectory visits some
-$(s,u_a)\notin\mathcal{S}_w$, the greedy policy of $\theta_w$ can be arbitrarily
-suboptimal in $\mathcal{M}_a(\picur)$.
-\emph{(iii)}~The hard filter $w_i=\indic{p_i\ge\alpha}$ deletes from $\mathcal{S}_w$
-every stored $(s,u_a)$ whose $\umai$ is improbable under $\picur$; when the
-reward-bearing optimal joint action is currently low-probability (exploration, or
-escaping a poor consensus) it is deleted and (ii) applies. Conversely, the exact
-score $A=-\log\rho$ with soft weights $w_i\propto\rho_i$ (no truncation) leaves the
-$(s,u_a)$-marginal unchanged---$\dw=\mu$, since
-$\mathbb{E}_{\pipast}[\rho\mid s,u_a]=1$, so $\mathcal{S}_w=\mathcal{S}$---and
-instead replaces the past perceived kernel by the current one inside the Bellman
-operator (the importance correction of \citet{foerster2017stabilising}), so
-$\theta_w$ targets $\Qbr(\cdot;\picur)$.
+Let states and actions be finite, $Q$ tabular, and
+$\mathcal{S}_w=\{(s,u_a):\dw(s,u_a)>0\}$.
+\emph{(i)}~Entries outside $\mathcal{S}_w$ are never updated and keep their initial
+value. Suppose every state reachable under $P^{w}$ from $\mathcal{S}_w$ has a
+retained action, and that the bootstrap maximum runs over retained actions only.
+Then reweighted $Q$-learning has a unique fixed point on $\mathcal{S}_w$: the
+optimal value of the sub-MDP with state-actions $\mathcal{S}_w$, kernel $P^{w}$ and
+reward $\bar r^{w}$. It depends on the weights only through $\mathcal{S}_w$ and
+$\pi^{w}$. If the best response to $\picur$ uses a pair outside $\mathcal{S}_w$,
+the resulting policy can be suboptimal against $\picur$ even when $\pi^{w}=\picur$.
+\emph{(ii)}~Suppose that, given its behaviour policy $\pipasti$, each stored
+$\umai$ is independent of $u_{i,a}$ conditionally on $s_i$, that
+$\supp\picur\subseteq\supp\pipasti$, and that $w_i=\rho_i=\picur/\pipasti$.
+Then $\dw$ is the original marginal, so no pair is lost, and $\pi^{w}=\picur$: the
+fixed point is $\Qbr(\cdot;\picur)$ if the buffer covers
+every state-action reachable under $P^{\picur}$.
+\emph{(iii)}~The hard filter $w_i=\indic{p_i\ge\alpha}$ gives
+$\pi^{w}(\uma\mid s,u_a)=\mu(\uma\mid s,u_a,\,p\ge\alpha)$. A pair $(s,u_a)$ leaves
+$\mathcal{S}_w$ only if \emph{every} partner action stored with it is rejected; when
+it stays, its value is computed against the retained partner actions only, which in
+general is neither $\picur$ nor the buffer average.
 \end{theorem}
-\noindent\emph{Proof: Appendix~\ref{app:starvation}.} The theorem delimits the
-\emph{safe regime} of conformal selection---soft, exact-ratio reweighting, which
-both preserves support and corrects the kernel, recovering
-\citealp{foerster2017stabilising}. Outside it---ratio-free
-scores~\eqref{eq:score-policy} or hard $\alpha$-filtering---selection both starves
-support \emph{and} leaves the kernel biased towards $\pipast$.
+\noindent\emph{Proof: Appendix~\ref{app:starvation}.} A filter can thus fail in two
+ways: by losing state-actions~(i), or by evaluating the ones it keeps against a
+truncated partner law~(iii). Exact-ratio weights avoid both in expectation, at the
+cost of the variance discussed in Section~\ref{sec:ratio}. They are \emph{sufficient}
+to target the current best response. The theorem does not say that they are
+necessary, nor that targeting the \emph{current} partners is the best way to reach a
+good joint policy.
 
-\paragraph{Remark (the Simultaneous-Attack collapse).} In Simultaneous-Attack
-(single state; Section~\ref{sec:experiments}) the all-attack joint action is the
-only reward-bearing event. Once the iterate drifts towards all-abstain, $\picur$
-renders all-attack improbable and the hard filter zeroes its weight, so the rare
-exploratory transitions leave $\mathcal{S}_w$; by Theorem~\ref{thm:starvation}(iii)
-learning then locks onto the all-abstain consensus---predicting precisely the
-regime in which compatibility selection underperforms uniform replay. (With a
-single state the trajectory argument of (ii) degenerates; the operative mechanism
-is the weight-zeroing of the rewarding arm.)
-
-\begin{lemma}[Detection certifies selection]
-\label{lem:certify}
-Run the martingale of Section~\ref{sec:detection} on the \emph{same} score $A$ as
-the selector, with \emph{fixed} (data-independent) weights $\tilde w_i$---as
-required by \citet{barber2023beyond}; the data-dependent rule $w_i\propto p_i$ of
-Algorithm~\ref{alg:select} is thus certified only in its frozen-weight form. Model
-the windowed $p$-values as i.i.d.\ with density $q$ under drift (uniform under
-$H_0$)---an idealisation stronger than the conditional super-uniformity used
-elsewhere. Then the beyond-exchangeability coverage gap of the
-selector~\citep{barber2023beyond} obeys
+\paragraph{Remark (Simultaneous-Attack).} In this one-step game
+(Section~\ref{sec:experiments}) both actions of agent $a$ stay in the replayed data,
+so mechanism~(i) is not at work; mechanism~(iii) is. For $N=3$, let $b_2$ be the
+probability under $\pi^{w}$ that both teammates attack, assumed equal for the two
+actions of $a$. From~\eqref{eq:sim-reward},
 \[
-\Delta_{\mathrm{cov}}\ \le\ \sum_i\tilde w_i\,
-\dTV\!\big(\mathbb{P}^{\mathrm{cur}}_A,\mathbb{P}^{\mathrm{past}}_A\big)\ \le\
-\Big(\textstyle\sum_i\tilde w_i\Big)\sqrt{\tfrac12\,\KL(q\,\|\,\mathrm{Unif})},
+Q(\text{attack})-Q(\text{abstain})=\tfrac19\,(12\,b_2-1),
 \]
-and the detector estimates the right-hand side:
-$\tfrac1t\log M_t\xrightarrow{\ a.s.\ }\mathbb{E}_q[\log g]
-=\KL(q\,\|\,\mathrm{Unif})-\KL(q\,\|\,g)\le\KL(q\,\|\,\mathrm{Unif})$, with equality
-for the log-optimal bet $g=q$.
+so attacking is preferred if and only if $b_2>\tfrac1{12}$. When the current greedy
+policy is all-abstain, compatibility selection down-weights the exploratory
+transitions in which both teammates attack, which lowers $b_2$ and favours
+abstaining. Uniform replay keeps $b_2$ at its buffer average, close to $\tfrac14$
+while exploration is high. This is consistent with the collapse we observe; it is
+not a proof that the neural learner collapses for this reason.
+
+\begin{lemma}[Score drift and the selector's coverage gap]
+\label{lem:certify}
+Let the calibration scores be independent with law $\mathbb{P}^{\mathrm{past}}_A$ and
+the test score be independent of them with law $\mathbb{P}^{\mathrm{cur}}_A$. For
+\emph{fixed}, data-independent normalised weights $\tilde w_i$, the coverage gap of
+weighted conformal prediction~\citep{barber2023beyond} obeys
+\[
+\Delta_{\mathrm{cov}}\ \le\ 2\sum_i\tilde w_i\,
+\dTV\!\big(\mathbb{P}^{\mathrm{cur}}_A,\mathbb{P}^{\mathrm{past}}_A\big)\ \le\
+\Big(\textstyle\sum_i\tilde w_i\Big)
+\sqrt{2\,\KL\big(\mathbb{P}^{\mathrm{cur}}_A\,\|\,\mathbb{P}^{\mathrm{past}}_A\big)} .
+\]
+If moreover $\mathbb{P}^{\mathrm{past}}_A$ is continuous with known distribution
+function $F_{\mathrm{past}}$, so that $p=1-F_{\mathrm{past}}(A)$, and the $p_t$ are i.i.d.\ with density
+$q$ under drift, then this divergence equals $\KL(q\,\|\,\mathrm{Unif})$, and a test
+martingale betting a fixed density $g$ has growth rate
+\[
+\tfrac1t\log M_t\ \xrightarrow{\ a.s.\ }\ \KL(q\,\|\,\mathrm{Unif})-\KL(q\,\|\,g)
+\ \le\ \KL(q\,\|\,\mathrm{Unif}).
+\]
 \end{lemma}
-\noindent\emph{Proof: Appendix~\ref{app:certify}.} A \emph{log-optimal} detector
-($g=q$) makes $\tfrac1t\log M_t\to\KL(q\,\|\,\mathrm{Unif})$, an asymptotically
-valid \emph{upper} bound on the selector's miscoverage. The deployed power
-mixture~\eqref{eq:martingale} is not log-optimal, so its growth rate
-\emph{under}-estimates $\KL(q\,\|\,\mathrm{Unif})$ by the regret $\KL(q\,\|\,g)$: it
-certifies selection only \emph{qualitatively} (faster growth $\Rightarrow$ larger
-drift $\Rightarrow$ wider potential gap). The bound is numerically tight only when
-the bet is log-optimal \emph{and} $A=-\log\rho$ (a sufficient statistic of
-$\pipast\!\to\!\picur$, so that score drift equals perceived-MDP drift); and the
-growth-rate estimate is asymptotic, whereas the alarm~\eqref{eq:ville} is the
-anytime-valid object. In this precise sense, \emph{detection certifies selection}.
+\noindent\emph{Proof: Appendix~\ref{app:certify}.} The growth rate is a \emph{lower}
+estimate of the divergence, whereas bounding the coverage gap needs an \emph{upper}
+one. The two agree only for the bet $g=q$, which is unknown. A slowly growing
+martingale therefore does not show that the selector is valid: detection does not
+certify selection. The lemma also excludes the data-dependent weights
+$w_i\propto p_i$ of Algorithm~\ref{alg:select}.
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Experiments}
@@ -697,15 +719,11 @@ anytime-valid object. In this precise sense, \emph{detection certifies selection
 
 \subsection{Environments}
 \label{sec:envs}
-All environments are implemented in JAX, so every method runs inside a single
-\texttt{lax.scan} training loop vectorised across seeds. A custom one-step bandit
-isolates the mechanism; three cooperative JaxMARL~\cite{rutherford2024jaxmarl}
-benchmarks place it in standard settings. The drift-\emph{detection} experiments
-use a fixed partner-swap intervention and a calibration set that both assume a
-state-independent action set, so they run on the unmasked envs
-(Simultaneous-Attack, MPE, Overcooked); SMAX---whose legal actions are
-state-dependent---instead exercises the masked-action training target
-(Section~\ref{sec:ratio}) and the selection ablation.
+All environments are implemented in JAX. A custom one-step bandit isolates the
+mechanism; two cooperative JaxMARL~\cite{rutherford2024jaxmarl} benchmarks place
+drift detection in standard settings. The partner-swap intervention and the
+calibration set both assume a state-independent action set, so we do not report
+results on environments with state-dependent action masks such as SMAX.
 
 \paragraph{Simultaneous-Attack.} A one-step, single-state bandit with $N$ agents
 and two actions, \emph{attack} or \emph{abstain}. Attacking together succeeds;
@@ -732,125 +750,172 @@ transitions whose value depends entirely on whether teammates would still attack
 \paragraph{MPE \texttt{simple\_spread}.} The standard cooperative-navigation
 benchmark~\cite{lowe2017multi} (agents spread to cover landmarks): a multi-state,
 partially observable setting in which the perceived dynamics genuinely shift when a
-teammate's policy changes---our drift-detection testbed.
-
-\paragraph{SMAX.} The {StarCraft}-style micromanagement
-challenge~\cite{samvelyan2019starcraft} reimplemented in JAX, with
-\emph{state-dependent action masks}---the regime in which $\rho$ loses support
-(Section~\ref{sec:ratio}). It carries the masked-action double-$Q$ target and the
-selection ablation.
+teammate's policy changes.
 
 \paragraph{Overcooked.} A fully-cooperative coordination benchmark in which a
-scripted \emph{partner swap} at a known step injects a controlled drift event.
+scripted \emph{partner swap} at a known step injects a controlled drift event. We
+use the \texttt{cramped\_room} layout.
 
 \subsection{Protocol}
 \label{sec:protocol}
-The backbone is an IQL agent in JAX on top of JaxMARL---a recurrent $Q$-network
+The backbone is an IQL agent in JAX on top of JaxMARL: a feed-forward $Q$-network
 with a Flashbax replay buffer, trained with the PureJaxRL
-\texttt{scan}+\texttt{vmap} recipe so all seeds run in one compiled call;
-$\epsilon$ is annealed from $0.99$ to $0.05$. Replay sampling is a swappable
-module---\textsc{uniform}, PER, LaBER, exact-ratio ($A=-\log\rho$), and the
-conformal policy/model scores---over a shared loop, so ablations differ only in the
-sampler. Conformal scores are calibrated on a fresh on-policy hold-out; the drift
-martingale uses the $\varepsilon$-grid mixture at level $\delta=0.05$. We report
-\emph{average optimality} (normalised return) for selection and \emph{detection
-delay at matched false-alarm} for detection, over $8$ seeds (more on the cheap
-bandit), with inter-seed spread shaded.
+\texttt{scan}+\texttt{vmap} recipe; $\epsilon$ is annealed from $0.99$ to $0.05$.
+We compare the following replay samplers over a shared loop. \textsc{Uniform} draws
+uniformly. \emph{Rank selection} draws a large batch of $512$, keeps $64$
+transitions with probability increasing in the product of the agents' $p$-values,
+and weights each agent's loss by its own $p$-value ($p$ weights) or by the exact
+ratio ($\rho$ weights). The score is ratio-free~\eqref{eq:score-policy} or
+exact~\eqref{eq:score-ratio}. A \emph{floor} $f$ mixes the selection distribution
+with a uniform one; $f=1$ is a uniform draw. The model-based
+score~\eqref{eq:score-model} is not evaluated. Scores are calibrated on fresh
+on-policy transitions.
+
+\emph{Detection.} Each run collects a calibration set, then a stream that is calm for
+$80$ steps (MPE) or $150$ steps (Overcooked) before the swap. After the swap the
+partners repeat the action that the learned policy finds \emph{least likely}. This is
+an abrupt, scripted change, not co-learning, and it is the change our policy
+score~\eqref{eq:score-policy} measures most directly. The martingale alarms at
+$1/\delta=20$. We compare it with a detector that we built from the TD-error signal
+of AES~\cite{wang2026tracking}. AES itself is an entropy scheduler and has no
+detector, so this is a reconstruction, not a published baseline. We tune its
+threshold on null streams either in Simultaneous-Attack or in the target environment.
+An alarm raised \emph{before} the swap counts as a missed detection, for both
+detectors. We use $8$ seeds for detection.
 
 \subsection{Findings}
-\paragraph{Selection by compatibility starves exploration---the negative that
-proves the theory.} On Simultaneous-Attack ($N=3$), \textsc{uniform} replay reaches
-the optimum on \emph{every} seed at buffer sizes $\{2\mathrm{k},50\mathrm{k},
-200\mathrm{k}\}$ (final optimality $1.00$), whereas compatibility selection
-\emph{collapses} a fraction of seeds: the ratio-free conformal score falls to
-$0.66\pm0.49$ and even the exact ratio $A=-\log\rho$ to $0.57\pm0.51$, both bimodal
-($12$ seeds; Figure~\ref{fig:starv}). The conformal machinery is not at fault---the
-$p$-values are super-uniform under $H_0$ (Kolmogorov--Smirnov statistic
-$\approx0.006$); the cause is precisely Theorem~\ref{thm:starvation}(iii), as
-deleting the rare exploratory all-attack transitions pushes the reward-bearing
-action out of $\mathcal{S}_w$. We confirm the theorem's \emph{iff} structure
-directly ($16$ seeds, support floor $0.3$; Figure~\ref{fig:starv-iff}): selection
-recovers the optimum ($1.00$, $0/16$ collapse) \emph{only} when the exact-ratio
-score \emph{and} a support floor both hold; dropping either returns to $0.75$
-($4/16$)---isolating the theorem's two conditions and ruling out a trivial
-``a floor fixes everything'' reading. Across samplers the per-seed correlation
-between surviving all-attack mass and final return is $+0.998$. Selection
-\emph{by filtering} is thus not the contribution; its certified, support-preserving
-forms are (below).
+\paragraph{Rank-based selection collapses some seeds.} On Simultaneous-Attack
+($N=3$), \textsc{uniform} replay reaches the optimum on \emph{every} seed at buffer
+sizes $\{2\mathrm{k},50\mathrm{k},200\mathrm{k}\}$ ($12$ seeds each). Rank
+selection does not: over $32$ seeds, $7$ collapse to all-abstain with the ratio-free
+score and $7$ with the exact score. The outcome is bimodal, and collapsed runs end
+with no all-attack transition in the trained batch (Figure~\ref{fig:starv}). Both
+quantities are outcomes of the same run, so this association does not by itself
+identify the cause.
 
-\paragraph{Detection is the robust contribution.} The two-channel controller pairs
-a \emph{frozen} calibration channel---whose Ville alarm preserves the anytime
-false-alarm guarantee---with an adaptive channel that reads the log-wealth slope
-$\mathrm{d}\log M_t/\mathrm{d}t$ ($\approx$ the KL drift rate) to drive the buffer
-half-life. The frozen channel is anytime-valid in practice: over $20{,}000$ null
-streams the empirical \emph{ever}-cross rate is $0.040$ at $\delta=0.1$ and $0.019$
-at $\delta=0.05$, at or below the Ville bound~\eqref{eq:ville}. On MPE
-\texttt{simple\_spread}, after a controlled partner-policy swap, the conformal
-martingale detects $8/8$ seeds at delay $21$--$29$ (mean $25.5$) at \emph{zero}
-false alarms, using a \emph{single threshold transferred} from the
-Simultaneous-Attack false-alarm lab. The TD-error heuristic
-AES~\cite{wang2026tracking}, held to that \emph{same} transferable threshold, fires
-in only $4/8$ seeds; with a task-local reference it fires in $0/8$, and only under
-full per-environment recalibration does it reach $6/8$---then slowly (median delay
-$86$) and still missing two seeds (Figure~\ref{fig:det-mpe}). Conformal detection
-thus pairs an anytime guarantee with a threshold that \emph{transfers}, the
-asymmetry Lemma~\ref{lem:certify} anticipates. The Overcooked partner-swap
-corroborates this ($7/8$, median delay ${\approx}120$) at a smaller training budget
-(Figure~\ref{fig:det-oc}).
+An ablation isolates the ingredient at fault (Table~\ref{tab:ablation},
+Figure~\ref{fig:starv-iff}). A uniform draw with $\rho$ weights never collapses, so
+no floor is needed when nothing is selected by rank. Under rank selection, neither
+the floor alone nor the $\rho$ weights alone removes the collapse, but the two
+together do. The floor and the ratio thus \emph{repair} rank selection; they are not
+general requirements: \textsc{uniform} replay, which applies no correction at all, also
+reaches the optimum. In this game we found no
+benefit of selection over uniform replay.
 
-\paragraph{Certified replay recovers what filtering loses.} Where $\rho$ is
-available, $\rho$-weighted conformal $p$-values~\cite{tibshirani2019conformal} give
-the exact-ratio score its first finite-sample validity under the known co-action
-shift---the ``missing middle'' between the ratio-free heuristic and raw importance
-sampling---and time-decay NexCP~\cite{barber2023beyond} turns Foerster's heuristic
-discount of stale data into one whose one-sided coverage gap vanishes with the
-drift. On controlled score streams with a \emph{known} shift the gains are exact:
-under a covariate shift the ordinary inductive $p$-value is badly miscalibrated
-($\mathbb{P}(p\le0.05)=0.26$, a $5.2\times$ inflation), whereas the
-$\rho$-weighted $p$-value~\eqref{eq:weighted-p} restores it to $0.04$ (mean $p$:
-$0.24\!\to\!0.50$); for a gradually drifting stream, plain exchangeable conformal
-under-covers at $30.5\%$ against the $80\%$ nominal while time-decay NexCP
-weighting restores $85.8\%$, the one-sided bound holding throughout. Both are
-super-uniform with coverage tending to the nominal level as drift$\,\to0$, matching
-Lemma~\ref{lem:certify}.
+\begin{table}[t]
+  \caption{Collapsed seeds on Simultaneous-Attack ($N=3$, two sets of $16$ seeds).
+  With $p$ weights, the exact score is used without a floor and the ratio-free score
+  with it, as in our two samplers.}
+  \label{tab:ablation}
+  \begin{tabular}{@{}llr@{}}
+    \toprule
+    Draw & Loss weights & Collapsed \\
+    \midrule
+    Uniform & none & $0/32$ \\
+    Uniform & $\rho$ & $0/32$ \\
+    Rank selection, floor $0.3$ & $\rho$ & $0/32$ \\
+    Rank selection, no floor & $\rho$ & $7/32$ \\
+    Rank selection, no floor & $p$ & $7/32$ \\
+    Rank selection, floor $0.3$ & $p$ & $6/32$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
 
-\paragraph{Forgetting-based replay control hurts in this setting.} The tempting way to
+\paragraph{Validity of the detector.} On $20{,}000$ synthetic streams of $200$
+i.i.d.\ uniform $p$-values, the grid mixture ever crosses $1/\delta$ with frequency
+$0.040$ at $\delta=0.1$ and $0.019$ at $\delta=0.05$, below the Ville
+bound~\eqref{eq:ville}. This checks the test itself, not the $p$-values. On real
+null streams the $p$-values are far from uniform: their mean is $0.91$ on
+Simultaneous-Attack and $0.81$ on MPE, and $\mathbb{P}(p\le0.05)$ is $0.023$ and
+$0.007$, because most scores are tied at the most conforming value. They are
+conservative on average, and we observed no false alarm on the null streams of these
+experiments. As explained in Section~\ref{sec:detection}, this is an empirical
+observation, not the guarantee~\eqref{eq:ville}.
+
+\paragraph{Detection delays.} Table~\ref{tab:detection} gives all delays. On MPE
+\texttt{simple\_spread} the martingale fires on $8/8$ seeds, $21$--$29$ steps after
+the swap. With the threshold tuned in Simultaneous-Attack, the AES-based detector
+fires on $4/8$ seeds, often earlier when it does (median $11.5$); tuned on MPE, it
+fires on $6/8$ and later (median $86$). On Overcooked the order reverses: the
+martingale is more reliable ($7/8$) but slow (median $120$), whereas the AES-based
+detector tuned on Overcooked fires on $5/8$ seeds with a median delay of $22$.
+Neither detector is uniformly faster. The martingale needs no threshold tuning, since
+$1/\delta$ is fixed, but it does need a fresh calibration set in each environment.
+
+\begin{table}[t]
+  \caption{Seeds detected and median delay among them, after a scripted partner swap
+  ($8$ seeds). An alarm before the swap counts as missed. The reference is the
+  sample of TD errors that standardises the AES-based statistic.}
+  \label{tab:detection}
+  \small
+  \begin{tabular}{@{}lrrrr@{}}
+    \toprule
+    & \multicolumn{2}{c}{MPE} & \multicolumn{2}{c}{Overcooked} \\
+    Detector & Det. & Delay & Det. & Delay \\
+    \midrule
+    Martingale, $1/\delta=20$ & $8/8$ & $25.5$ & $7/8$ & $120$ \\
+    AES-based, tuned in target env. & $6/8$ & $86$ & $5/8$ & $22$ \\
+    AES-based, tuned in bandit & $4/8$ & $11.5$ & $0/8$ & --- \\
+    \quad with pre-swap reference & $0/8$ & --- & $2/8$ & $92$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+These delays are specific to the calm periods used. In the seed-$0$ traces
+$\log M_t$ falls to about $-7.5$ during the $80$ calm steps of MPE and to about
+$-14$ during the $150$ of Overcooked (Figures~\ref{fig:det-mpe}
+and~\ref{fig:det-oc}), and this deficit must be recovered before an alarm. In the
+recovery experiment below, the calm period lasts $3{,}072$ steps and the mean delay
+exceeds $600$. The comparison also lacks standard change-point detectors such as
+CUSUM.
+
+\paragraph{Corrected $p$-values on synthetic shifts.} We check the corrections of
+Section~\ref{sec:certified} on Gaussian score streams with a \emph{known} shift.
+Under a covariate shift the ordinary inductive $p$-value is badly miscalibrated
+($\mathbb{P}(p\le0.05)=0.27$), whereas the $\rho$-weighted
+$p$-value~\eqref{eq:weighted-p} restores it to $0.04$ (mean $p$:
+$0.24\!\to\!0.51$). After a change of the score law within the calibration set,
+unweighted conformal prediction covers $30\%$ against a nominal $80\%$, while
+time-decay weights give $86\%$, within the bound of Section~\ref{sec:certified}. This
+reproduces known results~\cite{tibshirani2019conformal,barber2023beyond} in our
+implementation. It does not show that training on replay weighted this way recovers
+what selection loses, which we have not tested.
+
+\paragraph{Forgetting on alarm does not help in this setting.} The tempting way to
 \emph{act} on the detector is to forget: when the frozen alarm fires, flush the stale
-buffer, and let the drift rate shorten the buffer half-life. We test whether this
-improves \emph{return} recovery after a co-learner drift on MPE \texttt{simple\_spread}.
+buffer, and let a second, adaptive channel shorten the buffer half-life when the slope of
+$\log M_t$ is large. We call this the two-channel controller, and test whether this
+improves \emph{return} recovery after a partner change on MPE \texttt{simple\_spread}.
 A single ego agent learns by IQL while its partners---coherent before a known step---switch
-to a non-cooperative scripted policy after it, a controlled swap that both lowers the team
-return and is strongly non-conforming. Policies A/B are pretrained once and shared across
-the $12$ recovery/environment RNG runs (the scripted post-swap arm uses a fixed action);
-the reported SEM are therefore conditional on this fixed pretraining and do not measure
-end-to-end training variability. The detector behaves exactly as designed, firing on
-$12/12$ seeds at a mean delay of $733$ steps; but acting on it does \emph{not} help. Against
-a \textsc{static} buffer that keeps all data, the alarm-flush-plus-half-life controller is
-\emph{worse}: the paired detector-minus-static differences are
-$\Delta_{\mathrm{final}}=-1.28\pm0.31$ and $\Delta_{\mathrm{AUC}}=-0.60\pm0.17$
-(conditional mean $\pm$ SEM), both beyond $2$ conditional SEM. The ranking is monotone in
-how much each arm forgets
-(\textsc{static} $>$ constant short half-life $>$ oracle reset $\approx$ controller;
-Figure~\ref{fig:recovery}). The pattern is consistent with an empirical temporal analogue
-of the support-loss mechanism in Theorem~\ref{thm:starvation}: flushing or aggressively
-discounting old data can reduce useful coverage. It is not a formal instance of the theorem,
-which assumes tabular or local linear features and zero-weight support deletion; moreover the partner swap changes
-the learner's perceived kernel even though the underlying environment dynamics are fixed.
-The tested detector-triggered forgetting policy therefore worsens post-drift return in this
-setting, but the experiment does not establish the benefit of a corrective reweighting arm.
+to a non-cooperative scripted policy after it. The pre-swap policy is pretrained once and
+shared across the $12$ recovery/environment RNG runs, so the reported SEM are
+conditional on this pretraining and do not measure end-to-end training variability.
+
+The detector fires on $12/12$ seeds, at a mean delay of $675$ steps. Acting on it does
+\emph{not} help. Against a \textsc{static} buffer that keeps all data, the paired
+detector-minus-static differences are $\Delta_{\mathrm{final}}=-0.90\pm0.44$ and
+$\Delta_{\mathrm{AUC}}=-0.18\pm0.19$ (conditional mean $\pm$ SEM). An earlier run of
+the same configuration, with an earlier version of the code, gave $-1.28\pm0.31$ and
+$-0.60\pm0.17$, with a mean delay of $733$ steps. The final return is worse in both runs,
+by about two SEM in the more recent one; the AUC difference is not reproduced. The order
+of the three forgetting arms also changes between the two runs, so we draw no conclusion
+from it (Figure~\ref{fig:recovery}). No arm, \textsc{static} included, returns to the
+pre-swap level: the partners no longer cooperate, and the return keeps drifting down.
+
+These results do not support flushing on alarm in this setting. They are compatible with
+a loss of useful data, but we did not test that explanation, and
+Theorem~\ref{thm:starvation} does not cover age-weighted nonlinear replay. The experiment
+says nothing about a corrective reweighting arm, which it does not include.
 
 \begin{figure}[t]
   \centering
   \includegraphics[width=0.92\linewidth]{recovery_MPE_simple_spread_v3_scripted_full.png}
-  \caption{Return recovery after a co-learner drift (MPE \texttt{simple\_spread}, $12$
-  seeds). The detector fires reliably (mean delay $+733$ steps, dotted line). Each
-  forgetting-based replay control---the two-channel controller (alarm-flush $+$ half-life),
-  an oracle flushing at the \emph{known} swap, and a constant short half-life---has lower
-  mean final return than a \textsc{static} buffer that keeps all data. The pattern is
-  consistent with
-  loss of useful replay coverage, but Theorem~\ref{thm:starvation} does not directly cover
-  age-weighted nonlinear replay. Bands: $\pm1$
-  inter-seed SEM.}
+  \caption{Return after a scripted partner change (MPE \texttt{simple\_spread}, $12$
+  seeds, one shared pretrained policy). The detector fires on every seed (mean delay
+  $675$ steps, dotted line). None of the forgetting arms---the two-channel controller
+  (alarm-flush $+$ half-life), an oracle flushing at the \emph{known} swap, a constant
+  short half-life---ends above a \textsc{static} buffer that keeps all data. Bands:
+  $\pm1$ inter-seed SEM.}
   \label{fig:recovery}
   \Description{Greedy team return versus environment step for four replay-control arms after
   a partner swap; the static keep-all buffer has the highest mean final return.}
@@ -859,51 +924,47 @@ setting, but the experiment does not establish the benefit of a corrective rewei
 \begin{figure}[t]
   \centering
   \includegraphics[width=0.84\linewidth]{m6_support_starvation_collapse.png}
-  \caption{Support starvation (Simultaneous-Attack). \textsc{uniform} replay
-  reaches the optimum on every seed; compatibility selection collapses a fraction
-  of seeds by deleting the rare exploratory transitions that carry the reward
-  (Theorem~\ref{thm:starvation}(iii)). Shaded band: inter-seed spread.}
+  \caption{Final return against the final share of all-attack transitions in the
+  trained batch (Simultaneous-Attack, one point per run, $16$ seeds per sampler,
+  slightly jittered). Collapsed runs have no all-attack transition left. Both axes are
+  outcomes of the same run.}
   \label{fig:starv}
-  \Description{Average optimality versus steps: uniform converges to one on all
-  seeds while conformal selection is bimodal with several collapsed seeds.}
+  \Description{Scatter plot: all uniform runs have return one; four runs of each
+  rank-selection sampler sit at zero share and zero return.}
 \end{figure}
 
 \begin{figure}[t]
   \centering
   \includegraphics[width=0.92\linewidth]{m6_support_starvation_iff.png}
-  \caption{The theorem's two conditions, isolated ($16$ seeds). Final optimality is
-  $1.0$ only for \textsc{uniform} and for exact-ratio reweighting \emph{with} a
-  support floor (both conditions met); dropping the exact ratio (policy floor) or
-  the floor (exact ratio alone) returns to $0.75$. Support coverage \emph{and} the
-  exact ratio are each necessary.}
+  \caption{Final return and collapse counts for the first set of $16$ seeds of
+  Table~\ref{tab:ablation}. Uniform draws never collapse, with or without $\rho$
+  weights. Rank selection collapses unless both a floor and $\rho$ weights are added.}
   \label{fig:starv-iff}
-  \Description{Bar chart of final optimality for five samplers; only uniform and
-  exact-ratio-plus-floor reach 1.0.}
+  \Description{Bar chart of final return for six samplers; three reach 1.0 and three
+  reach 0.75.}
 \end{figure}
 
 \begin{figure}[t]
   \centering
   \includegraphics[width=0.92\linewidth]{m8_detection_mpe.png}
-  \caption{Drift detection on MPE \texttt{simple\_spread} after a partner swap.
-  With a single threshold transferred from the bandit false-alarm lab, the
-  conformal martingale detects $8/8$ seeds (mean delay $25.5$) at zero false
-  alarms; the AES TD-error heuristic, at the same threshold, misses seeds.}
+  \caption{Drift detection on MPE \texttt{simple\_spread} after a scripted partner swap
+  at step $80$. (a)~AES threshold tuning on null bandit streams. (b)~Delays of the
+  detected seeds; counts below each box. (c)~Seed-$0$ traces: the conformal wealth
+  decreases during the calm period and must recover before the alarm.}
   \label{fig:det-mpe}
   \Description{Detection-delay distributions and example martingale traces; the
-  conformal wealth crosses the Ville threshold shortly after the swap on every
-  seed.}
+  conformal wealth decreases before the swap and then rises to the threshold.}
 \end{figure}
 
 \begin{figure}[t]
   \centering
   \includegraphics[width=0.86\linewidth]{m5_detection_vs_aes.png}
-  \caption{Two-channel controller on the Overcooked partner-swap: the frozen
-  Ville-alarm channel (anytime false-alarm $\le\delta$) versus AES at matched
-  false-alarm, with the adaptive channel's drift-rate estimate. Corroborates
-  Figure~\ref{fig:det-mpe} at a smaller budget.}
+  \caption{Same experiment on Overcooked, with the swap at step $150$. The martingale
+  detects more seeds; the AES-based detector tuned on Overcooked (``AES native'') is
+  faster on those it detects.}
   \label{fig:det-oc}
-  \Description{Detection delay of the conformal controller versus AES on
-  Overcooked, plus the log-wealth slope tracking the injected drift.}
+  \Description{Detection delays of the martingale and three AES variants on
+  Overcooked, plus seed-0 traces.}
 \end{figure}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -912,8 +973,7 @@ The non-stationarity of the perceived environment is a long-standing theme in
 cooperative MARL~\cite{matignon2012independent}. \citet{foerster2017stabilising}
 stabilise experience replay by conditioning on a low-dimensional fingerprint of
 training time and by importance-weighting the loss; we revisit their ratio,
-correct its formulation, and remove its dependence on queryable discrete
-policies. Value-decomposition methods such as
+restate its change of measure, and study rank-based and ratio-free alternatives. Value-decomposition methods such as
 VDN~\cite{sunehag2018value} and QMIX~\cite{rashid2018qmix}, and the actor-critic
 MADDPG~\cite{lowe2017multi}, address credit assignment but still inherit
 non-stationary individual learners; PPO-based on-policy
@@ -922,7 +982,7 @@ On the replay side, prioritised experience
 replay~\cite{schaul2016prioritized} and LaBER~\cite{lahire2022large} reshape the
 sampling distribution by TD error or gradient norm; we borrow their
 large-batch machinery but prioritise by \emph{policy conformity} rather than by
-error magnitude. Our detection component builds on conformal
+error magnitude, and do not compare against them empirically. Our detection component builds on conformal
 prediction~\cite{vovk2005algorithmic,angelopoulos2023gentle} and on conformal
 test martingales for change
 detection~\cite{vovk2003testing,volkhonskiy2017inductive}, whose anytime validity
@@ -931,40 +991,29 @@ follows from Ville's inequality~\cite{ville1939etude,ramdas2023gametheoretic}.
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Conclusion and Future Work}
 \label{sec:conclusion}
-We recast the reuse of past experience in off-policy MARL as a question of
-\emph{conformity to the present} and answered it with conformal prediction. A
-single non-conformity score, calibrated into distribution-free $p$-values,
-\emph{detects} drift of the perceived environment through a conformal test
-martingale---with an anytime false-alarm guarantee and a threshold that transfers
-across environments---and \emph{certifies} the replayed batch under a quantified
-shift via weighted and time-decayed $p$-values. The same score can also
-\emph{select} compatible transitions, but here our message is deliberately
-cautionary: we prove, and confirm empirically, that outside the exact-ratio
-regime selection starves the support it needs and underperforms uniform replay.
-Detection and certification are thus the robust contributions; selection is safe
-only in the narrow regime where it coincides with the (often unavailable)
-importance ratio. The caution has an empirical temporal analogue: driving replay to
-\emph{forget} on a detected drift---flushing the buffer or shortening its half-life---worsens
-post-drift return in our MPE study. This result does not formally
-extend Theorem~\ref{thm:starvation} to age-weighted replay, nor does it test corrective
-reweighting on the recovery task. Scaling this
-recovery study to higher-coordination benchmarks such as Overcooked, where partner
-conventions matter more, is left to future work.
+We asked whether the reuse of past experience in off-policy MARL can be guided by its
+\emph{conformity to the present}, measured by conformal $p$-values. The answer depends
+on the use. \emph{Selecting} compatible transitions by rank was harmful on our
+diagnostic bandit: it evaluates actions against a truncated partner law, and about a
+fifth of the seeds collapsed, while uniform replay never failed. \emph{Correcting}
+$p$-values under a known shift works as theory predicts on synthetic streams, and
+remains untested inside training. \emph{Detecting} drift with a test martingale is
+feasible after an abrupt partner swap, but the anytime guarantee requires more than a
+frozen calibration set, the delay grows with the calm period, and a TD-error detector
+is faster in one of our two benchmarks. Acting on an alarm by \emph{forgetting} did not
+improve return.
 
 \balance
 
-Several directions remain. The immediate next step is full-scale convergence on
-the masked / partially observable testbeds---SMAX and Overcooked---where the
-importance ratio loses support and our stored-state GRU detector already runs;
-these runs are GPU-bound and in progress. The state-visitation mismatch is
-untouched and could be addressed with state-conditional (Mondrian) calibration or
-corrections on $d(s)$; validity in the dependent RL stream deserves a dedicated
-analysis via e-processes~\cite{ramdas2023gametheoretic}; and value-decomposition
-backbones such as VDN and QMIX inherit the same per-agent score unchanged.
-
-\begin{acks}
-Anonymised for review.
-\end{acks}
+Several directions remain. The detector should be tested on gradual drift caused by
+actual co-learning, against standard change-point methods, and with restarts that keep
+the delay bounded. Its validity on dependent RL streams deserves a dedicated analysis
+via e-processes~\cite{ramdas2023gametheoretic}. Environments with state-dependent
+action masks need a mask-aware intervention. The state-visitation mismatch is untouched
+and could be addressed with state-conditional (Mondrian) calibration or corrections on
+$d(s)$. Finally, that uniform replay of outdated data outperforms compatibility
+selection in a coordination game suggests a more basic question, which we leave open:
+when does stale replay \emph{help} co-learning agents?
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \bibliographystyle{ACM-Reference-Format}
@@ -1032,7 +1081,7 @@ $\mathbb{E}_U[r]=0$ for random play, and $r=1$ for the all-attack optimum. (For
 $N=2$: $r_{\mathrm{death}}=\tfrac12$, and
 $\mathbb{E}_U[r]=\tfrac14-\tfrac12\cdot\tfrac12=0$.)
 
-\section{Conformal martingale validity}
+\section{Validity of the conformal test}
 \label{app:martingale}
 Let $\mathcal{F}_t=\sigma(p_1,\dots,p_t)$. If, under $H_0$, each $p_t$ is
 conditionally super-uniform, $\mathbb{P}(p_t\le u\mid\mathcal{F}_{t-1})\le u$ for
@@ -1048,68 +1097,83 @@ inequality~\cite{ville1939etude} for non-negative supermartingales gives
 $\mathbb{P}_{H_0}(\sup_{t}M_t\ge1/\delta)\le\mathbb{E}[M_0]\,\delta=\delta$,
 which is \eqref{eq:ville} and justifies the anytime threshold $M_t\ge1/\delta$.
 
-\section{Proof of Theorem~\ref{thm:starvation} (support starvation)}
-\label{app:starvation}
-Take $\Phi$ tabular or $\mathcal{S}_w$-local, so $\Pi_{\Dw}$ does not couple in
-features of states outside $\mathcal{S}_w$; for a general $\Phi$ the bootstrap term
-$\gamma\Phi^\top\Dw P^{\picur}\Phi$ carries next-state features $\phi(l)$ with
-$l\notin\mathcal{S}_w$, and the clean ``sub-MDP'' reading of (ii) holds only when
-$\mathcal{S}_w$ is closed under $P^{\picur}$.
-\emph{(i)} Both $A_w=\Phi^\top\Dw(I-\gamma P^{\picur})\Phi$ and
-$b_w=\Phi^\top\Dw\,\bar r^{\picur}$ carry $\Dw=\mathrm{diag}(\dw)$ as a left
-factor; any $(s,u_a)$ with $\dw(s,u_a)=0$ contributes a zero row to $\Dw$ and so
-does not enter $A_w$ or $b_w$. Hence $\theta_w$ is determined by
-$\{P^{\picur},\bar r^{\picur}\}$ only through the rows indexed by $\mathcal{S}_w$.
-\emph{(ii)} On $\mathcal{S}_w$ the normal equation $A_w\theta_w=b_w$ is the
-$\Dw$-weighted projected Bellman equation of the sub-MDP that retains only
-state-actions in $\mathcal{S}_w$, whose solution is that sub-MDP's best-response
-value. Two perceived MDPs that agree on $\mathcal{S}_w$ but differ on
-$\mathcal{S}\setminus\mathcal{S}_w$ yield identical $A_w,b_w$, hence identical
-$\theta_w$, while their true $\Qbr$ differ; choosing the off-support values so that
-an omitted action is optimal makes $\argmax_{u_a}\phi(s,u_a)^\top\theta_w$
-suboptimal, with a gap as large as the reward range permits.
-\emph{(iii)} For the hard filter $\dw(s,u_a)\propto\mu(s,u_a)\,\indic{p\ge\alpha}$,
-and $p$ is small exactly when $\umai$ is improbable under $\picur$ (small
-$\picur(\umai\mid s)$, large score $A$); such pairs receive $\dw=0$ and leave
-$\mathcal{S}_w$. For the converse, $\rho$ is a function of $\uma$ (not of
-$(s,u_a)$) with $\mathbb{E}_{\pipast}[\rho\mid s,u_a]=1$, so $w_i\propto\rho_i$
-leaves the $(s,u_a)$-marginal unchanged ($\dw=\mu$, $\mathcal{S}_w=\mathcal{S}$)
-while, within each $(s,u_a)$, re-weighting the stored $(\uma,s',r)$ from $\pipast$
-to $\picur$---replacing the past perceived kernel by the current one, on which the
-ordinary contraction of Appendix~\ref{app:br} applies and $\theta_w$ targets
-$\Qbr(\cdot;\picur)$.
+\paragraph{Frozen calibration with a margin.} Let the $n$ calibration scores and the
+null scores be i.i.d., and let $S(x)=\mathbb{P}(A\ge x)$. Its empirical version
+$\hat S_n$ on $\Ccal$ satisfies $\hat S_n(A_t)\le p_t$. By the one-sided
+Dvoretzky--Kiefer--Wolfowitz inequality with Massart's
+constant~\citep{massart1990tight}, for $\delta'\le\tfrac12$, with probability at
+least $1-\delta'$ over $\Ccal$ we have
+$S(x)\le\hat S_n(x)+\sqrt{\ln(1/\delta')/(2n)}$ for all $x$ simultaneously, hence
+$S(A_t)\le\tilde p_t$ for all $t$ with $\tilde p_t$ from \eqref{eq:margin}.
+Conditionally on such a $\Ccal$ the $A_t$ are still i.i.d., and
+$\mathbb{P}(\tilde p_t\le u\mid\Ccal,\mathcal{F}_{t-1})\le\mathbb{P}(S(A_t)\le
+u)\le u$. The supermartingale argument applies with threshold $1/(\delta-\delta')$,
+and a union bound over the two failure events gives a total false-alarm probability
+of at most $\delta$.
 
-\section{Proof of Lemma~\ref{lem:certify} (detection certifies selection)}
+\section{Proofs for reweighted replay}
+\label{app:starvation}
+\paragraph{Proposition~\ref{prop:fixedpoint}.} The expected TD(0) update is
+$\theta\leftarrow\theta+\alpha(b_w-A_w\theta)$. If $x^\top A_wx>0$ for all $x\ne0$,
+every eigenvalue of $A_w$ has positive real part, so $I-\alpha A_w$ has spectral
+radius below $1$ for small $\alpha$ and the iteration converges to $A_w^{-1}b_w$.
+The equation $A_w\theta=b_w$ reads
+$\Phi^\top\Dw(\Phi\theta-\bar r^{w}-\gamma P^{w,\pi_a}\Phi\theta)=0$, the normal
+equation of the stated projection; $\Phi^\top\Dw\Phi$ is invertible because
+$\Phi x=0$ or $\Dw\Phi x=0$ would give $x^\top A_wx=0$. In the tabular case
+$\Phi=I$, a zero entry of $\dw$ gives a zero row of $A_w$: positivity then requires
+full support, and off-support entries are left at their initial value.
+
+\paragraph{Theorem~\ref{thm:starvation}.} \emph{(i)} A pair with $\dw(s,u_a)=0$
+receives no update. For $(s,u_a)\in\mathcal{S}_w$ the expected update is
+proportional to $\bar r^{w}(s,u_a)+\gamma\,\mathbb{E}_{s'\sim
+P^{w}}[\max_{u_a'}Q(s',u_a')]-Q(s,u_a)$, with the maximum over retained actions. By
+assumption this involves only entries of $\mathcal{S}_w$, so it is the optimal
+Bellman operator of the stated sub-MDP, a $\gamma$-contraction by
+Appendix~\ref{app:contraction}. The scale $\dw(s,u_a)>0$ changes the speed of the
+update, not its zero. For the last claim, take one state, two actions with rewards
+$1$ and $0$ that do not depend on the partners, and weights that remove the first:
+the policy restricted to $\mathcal{S}_w$ obtains $0$ instead of $1$.
+\emph{(ii)} Condition on the behaviour policy $\pi_k$ that generated a transition.
+By conditional independence and the support condition,
+$\sum_{\uma}\pi_k(\uma\mid s)\,\rho_k(\uma\mid s)=\sum_{\uma}\picur(\uma\mid s)=1$,
+so weighting leaves the $(s,u_a)$-marginal of each component unchanged, and turns its
+partner law into $\pi_k\rho_k=\picur$. Both properties survive averaging over $k$.
+Hence $\dw=\mu$ on state-actions and $\pi^{w}=\picur$, so $P^{w}=P^{\picur}$ and
+$\bar r^{w}=\bar r^{\picur}$, and (i) applies with the perceived MDP of
+Section~\ref{sec:formulation}.
+\emph{(iii)} Substitute $w=\indic{p\ge\alpha}$ in \eqref{eq:effective-law}; the
+marginal $\dw(s,u_a)$ vanishes exactly when no $\uma$ stored with $(s,u_a)$ has
+$p\ge\alpha$.
+
+\paragraph{Remark on Simultaneous-Attack.} Let $b_k$ be the probability that $k$ of
+the two teammates attack, with $r_{\mathrm{death}}=\tfrac19$. Attacking yields
+$-\tfrac19b_0-\tfrac29b_1+b_2$ and abstaining yields $-\tfrac19b_1-\tfrac29b_2$. The
+difference is $-\tfrac19(b_0+b_1)+\tfrac{11}9b_2=\tfrac19(12b_2-1)$.
+
+\section{Proof of Lemma~\ref{lem:certify}}
 \label{app:certify}
-\citet{barber2023beyond}, extending weighted conformal
-prediction~\citep{tibshirani2019conformal}, bound the coverage gap with
-\emph{fixed} weights at the \emph{residual} (score) level:
-$\text{coverage}\ge1-\alpha-\sum_i\tilde w_i\,\dTV\!\big(R(Z),R(Z^{(i)})\big)$,
-where $R$ is the score map and $Z^{(i)}$ swaps calibration point $i$ with the test
-point. With $R=A$ and the windowed i.i.d.\ model each swap perturbs a single
-coordinate, so $\dTV(R(Z),R(Z^{(i)}))=\dTV(\mathbb{P}^{\mathrm{cur}}_A,
-\mathbb{P}^{\mathrm{past}}_A)$ and the bound collapses to the Lemma's first
-inequality. Let $F_{\mathrm{past}}$ be the (continuous, tie-free) past score CDF,
-so $p=1-F_{\mathrm{past}}(A)$ is a monotone, invertible probability integral
-transform: under $H_0$, $p\sim\mathrm{Unif}[0,1]$; under drift its law has density
-$q$. As $\KL$ and total variation are invariant under invertible maps,
-$\KL(q\,\|\,\mathrm{Unif})=\KL(\mathbb{P}^{\mathrm{cur}}_A\,\|\,\mathbb{P}^{\mathrm{past}}_A)$
-and likewise for $\dTV$; Pinsker's inequality $\dTV\le\sqrt{\tfrac12\KL}$ then gives
-the second inequality. For the growth rate,
-$\tfrac1t\log M_t=\tfrac1t\sum_{j\le t}\log g(p_j)\to\mathbb{E}_q[\log g(p)]$ a.s.\
-(SLLN), and
-$\mathbb{E}_q[\log g]=\KL(q\,\|\,\mathrm{Unif})-\KL(q\,\|\,g)\le\KL(q\,\|\,\mathrm{Unif})$,
-with equality iff $g=q$. Hence only the log-optimal bet makes
-$\tfrac1t\log M_t\to\KL(q\,\|\,\mathrm{Unif})$ and turns the plug-in into an
-(asymptotic) \emph{upper} bound on $\Delta_{\mathrm{cov}}$; the power
-mixture~\eqref{eq:martingale}, equal to $q$ only when $q$ lies in the family
-$\{\varepsilon p^{\varepsilon-1}\}$, under-estimates it by the regret
-$\KL(q\,\|\,g)$ and certifies only qualitatively. The bound also requires fixed
-weights (the data-dependent selector $w_i\propto p_i$ falls outside the
-hypothesis), and equality of score drift with perceived-MDP drift requires $A$ to
-be a sufficient statistic of $\pipast\!\to\!\picur$, i.e.\ $A=-\log\rho$. The
-estimate is asymptotic; the alarm~\eqref{eq:ville} remains the anytime-valid
-object.
+\citet{barber2023beyond} bound the coverage gap, for fixed weights, by
+$\sum_i\tilde w_i\,\dTV\big(R(Z),R(Z^{(i)})\big)$, where $R(Z)$ is the vector of
+scores and $Z^{(i)}$ swaps calibration point $i$ with the test point. The swap
+changes \emph{two} coordinates. By independence, the two vectors differ only in the
+order of a product of $\mathbb{P}^{\mathrm{past}}_A$ and
+$\mathbb{P}^{\mathrm{cur}}_A$, so their total variation is at most $2\,\dTV(\mathbb{P}^{\mathrm{cur}}_A,\mathbb{P}^{\mathrm{past}}_A)$
+by the triangle inequality. The factor cannot simply be dropped: with one calibration
+point, past scores $\mathcal{N}(0,1)$, current scores $\mathcal{N}(0.3,1)$,
+$\alpha=\tfrac12$ and equal weights, the gap is $0.084$, but the bound without the
+factor would be $0.060$. Pinsker's inequality
+$\dTV\le\sqrt{\tfrac12\KL}$ gives the second bound.
+
+For the second part, $p=1-F_{\mathrm{past}}(A)$ with $F_{\mathrm{past}}$ continuous
+is uniform when $A\sim\mathbb{P}^{\mathrm{past}}_A$, and
+$A$ and $p$ determine each other up to $\mathbb{P}^{\mathrm{past}}_A$-null sets, so
+the divergence is preserved:
+$\KL(\mathbb{P}^{\mathrm{cur}}_A\,\|\,\mathbb{P}^{\mathrm{past}}_A)=\KL(q\,\|\,\mathrm{Unif})$
+(when it is finite). The strong law of large numbers gives
+$\tfrac1t\sum_{j\le t}\log g(p_j)\to\mathbb{E}_q[\log g]
+=\KL(q\,\|\,\mathrm{Unif})-\KL(q\,\|\,g)$, with equality to
+$\KL(q\,\|\,\mathrm{Unif})$ if and only if $g=q$ almost everywhere.
 
 \end{document}
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
