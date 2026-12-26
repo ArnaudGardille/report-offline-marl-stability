@@ -51,7 +51,7 @@ def main() -> None:
             print(
                 f"n={n_cal:4d} margin={margin!s:5}: false-alarm rate by step 240/1000/3000 = "
                 + "/".join(f"{r:.3f}" for r in rates)
-                + f" | drift from step 0: median first alarm {np.median(drift) + 1:.0f}, "
+                + f" | drift from step 0: median first alarm {np.median(drift[drift >= 0]) + 1:.0f}, "
                 f"detected {np.mean(drift >= 0):.3f}"
             )
 

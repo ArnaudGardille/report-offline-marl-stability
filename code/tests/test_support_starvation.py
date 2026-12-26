@@ -156,7 +156,7 @@ def test_support_floor_keeps_br_support_in_selected_batch():
     * **floor = 0.5** (the support-floored selection): the uniform-mixed distribution
       keeps target items at ~their candidate frequency -> the support is preserved.
 
-    This pins the constructive ``supp(d_w) >= supp(d^BR)`` guarantee (condition (b)) on the
+    This pins the support part of Theorem 4.2 (i) on the
     exact ``_floored_log_select_weights`` -> Gumbel-top-k path the floored samplers use.
     """
     length, trained_b = 512, 128

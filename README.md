@@ -20,8 +20,8 @@ transition's staleness as its *conformity* to the other agents' current policies
 score it with a distribution-free, calibrated non-conformity score: an exact
 `−log ρ` importance score when both past and present policies are available, a
 ratio-free `−log π_cur` score when only the current policies can be queried, and a
-learned model-based surprise score when the policies cannot be queried at all. From
-that one score, three uses follow.
+learned model-based surprise score when the policies cannot be queried at all (described
+in the paper, not implemented). From that one score, three uses follow.
 
 ## What the paper shows
 
@@ -77,7 +77,7 @@ Implemented on an Independent Q-Learning (IQL) backbone via a central env factor
 │   │   └── autoresearch/      # harness for automated search of replay methods (not in the paper)
 │   ├── scripts/               # runnable experiments & benchmarks
 │   ├── tests/                 # software and scientific validity tests
-│   ├── results/               # committed camera-ready figures (*.png)
+│   ├── results/               # committed figures (*.png)
 │   └── outputs/               # raw run JSON (gitignored; regenerable)
 └── sources/                   # reference PDFs (gitignored — bulky/copyrighted)
 ```

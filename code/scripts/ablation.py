@@ -12,14 +12,10 @@ environment steps** with inter-seed bands, save the figure to
 Optionally also runs MPE simple_spread (``--spread``) if you want the spread numbers
 (slower; off by default).
 
-Honesty note (read the printed summary): on Simultaneous-Attack -- a *fully
-observable*, easily-learned bandit whose all-attack optimum has a strong, consistent
-reward gradient -- buffer staleness does **not** gate greedy performance: plain
-uniform replay already solves it robustly, and conformal subsampling, by reducing the
-effective diversity of the trained batch, tends to be *neutral-to-slightly-slower*
-here. That is the expected result at this scale (the strong differentiator is the
-masked-action / partially-observable SMAX setting at M5). The script reports what it
-sees -- AUC, steps-to-threshold, final return -- it does not manufacture an effect.
+On Simultaneous-Attack uniform replay reaches the optimum on every seed, whereas rank-based
+selection makes some seeds collapse to all-abstain, which lowers the averages plotted here.
+``support_starvation.py`` counts the collapses and isolates their cause; the paper uses that
+script, not this one.
 
 Usage::
 

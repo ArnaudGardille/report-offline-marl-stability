@@ -4,7 +4,8 @@ The cheap experiments in this repo (Simultaneous-Attack, MPE `simple_spread`) tr
 meaningful policy on CPU in seconds-to-minutes and are run directly here. The heavy
 **Overcooked** detection benchmark is produced at full scale here (8 seeds, longer
 pre/post windows) — a GPU makes the multi-seed sweep fast. This document explains how to
-produce the camera-ready detection figures on a GPU via Google Colab.
+produce larger-scale detection figures on a GPU via Google Colab. The figures of the paper
+itself come from CPU runs: see the [reproduction table](README.md#reproduce-the-paper).
 
 > **Why not SMAX?** SMAX is an action-masked env: its legal action set is *state-dependent*
 > (units die / come into range). The detection benchmark's intervention is a **fixed**
@@ -72,7 +73,7 @@ install cell. `jax.devices()` should list a `cuda`/`gpu` device.
 ## What `--full` runs
 
 `scripts/run_benchmark.py` is a config-driven dispatcher; `--full` swaps in full-scale
-budgets (the `SCALE` table in that file). The two camera-ready commands are:
+budgets (the `SCALE` table in that file). The two commands are:
 
 ```bash
 # Overcooked detection (conformal martingale vs AES-based detector)

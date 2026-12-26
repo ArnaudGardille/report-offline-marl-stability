@@ -93,7 +93,7 @@ latexmk -f -pdf -interaction=nonstopmode AAMAS_2024_sample.tex
 
 ## What is and isn't committed
 
-- **Committed:** the `.tex`/`.bib`/`.pdf`/`.bbl`, the camera-ready figures in
+- **Committed:** the `.tex`/`.bib`/`.pdf`/`.bbl`, the figures in
   `code/results/*.png`, the code, and `code/uv.lock`.
 - **Gitignored (do not commit):** `sources/` (bulky, partly copyrighted reference PDFs —
   never push these), `code/outputs/` and `*.npz` (regenerable raw run data),
@@ -104,7 +104,7 @@ latexmk -f -pdf -interaction=nonstopmode AAMAS_2024_sample.tex
 
 The milestone figures are `code/results/m<milestone>_<name>[_<env>_<layout>].png` (env/layout
 folded into the name so layouts don't clobber each other). Newer experiment figures append a
-scale tag: `_smoke` = throwaway CPU/CI artifact (gitignored), `_full` = camera-ready GPU run,
+scale tag: `_smoke` = throwaway CPU/CI artifact (gitignored), `_full` = complete run,
 and may drop the `m<milestone>_` prefix. The paper's `\graphicspath` includes `{code/results/}`.
 
 ## Memory

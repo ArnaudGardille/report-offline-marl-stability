@@ -84,7 +84,7 @@ class SamplerContext:
     cal_batch: Any = None  # fresh held-out calibration Transition batch (n, ...) or None
     # M6' support-floor: epsilon-mixing of the conformal *selection* distribution with a
     # uniform floor, used by the support-floored samplers below. ``support_floor in
-    # [0, 1)``: the per-transition selection probability is mixed
+    # [0, 1]`` (1 is a uniform draw): the per-transition selection probability is mixed
     # ``(1 - f) * conformal + f * uniform``, so every in-buffer transition keeps
     # selection mass >= f / L: selection never removes a buffered pair from the support
     # (Theorem 4.2 (i)). It cannot add pairs the buffer lacks. ``0.0`` -> the M3

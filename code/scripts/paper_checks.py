@@ -1,10 +1,12 @@
-"""Numbers quoted in Section 5 of the paper that have no figure or table of their own.
+"""Numbers quoted in the paper that have no figure or table of their own.
 
 * ``ville``: how often the grid-mixture martingale ever crosses ``1/delta`` on i.i.d.
   uniform p-values.
 * ``weighted``: inductive vs rho-weighted p-values when the test law is shifted.
 * ``nexcp``: coverage with uniform vs time-decay weights after a change point.
-* ``buffer``: uniform replay on Simultaneous-Attack (N=3) at three buffer sizes.
+* ``buffer``: uniform replay on Simultaneous-Attack (N=3) with a small buffer and with two
+  that never evict (training stores about 15,000 transitions).
+* ``collapse``: what the trained batches contain in runs that collapse under rank selection.
 
 The false alarms caused by a frozen calibration set are in ``frozen_calibration_check.py``.
 
@@ -26,6 +28,7 @@ from support_starvation import starvation_config
 from conformal_marl.envs.registry import make_env
 from conformal_marl.iql import make_train
 from conformal_marl.martingale import run_martingale
+from conformal_marl.samplers import get_sampler, register_sampler
 from conformal_marl.weighted_conformal import nexcp_p_values, weighted_conformal_p_values
 
 
@@ -94,7 +97,49 @@ def buffer(seeds: int = 12) -> None:
               f"(lowest final return {end.min():.2f})")
 
 
-CHECKS = {"ville": ville, "weighted": weighted, "nexcp": nexcp, "buffer": buffer}
+def collapse(seeds: int = 16, inspected: int = 2) -> None:
+    """Agent 0's attack share, and how often both teammates attack (``b_2``), in the batch."""
+    env, _ = make_env("simu", num_agents=3)
+    keys = jax.random.split(jax.random.PRNGKey(0), seeds)
+    for name in ("conformal_policy", "exact_ratio"):
+        batches = []
+
+        def logged(buffer, state, rng, ctx, size, inner=get_sampler(name), log=batches):
+            batch, weights, info = inner(buffer, state, rng, ctx, size)
+            jax.debug.callback(
+                lambda a, w: log.append((np.asarray(a), np.asarray(w))),
+                batch.actions, weights, ordered=True,
+            )
+            return batch, weights, info
+
+        register_sampler(f"logged_{name}")(logged)
+        train = jax.jit(jax.vmap(make_train(starvation_config(name), env)))
+        end = np.asarray(train(keys)["end_greedy_return"])
+        cfg = starvation_config(f"logged_{name}")
+        cfg.eval_during_training = False
+        train_logged = jax.jit(make_train(cfg, env))
+        for seed in np.flatnonzero(end < 0.5)[:inspected]:
+            batches.clear()
+            jax.block_until_ready(train_logged(keys[seed]))
+            jax.effects_barrier()
+            n = len(batches)
+            for label, part in (("first tenth", batches[: n // 10]),
+                                ("last quarter", batches[3 * n // 4 :])):
+                actions = np.concatenate([a for a, _ in part])
+                w = np.concatenate([w for _, w in part])[:, 0]
+                attack = actions[:, 0] == 1
+                both = (actions[:, 1:] == 1).all(axis=1)
+                b2 = [np.sum(w[m] * both[m]) / np.sum(w[m]) if m.any() else np.nan
+                      for m in (attack, ~attack)]
+                print(f"collapse {name:16s} seed {seed:2d}, {label:12s}: attack share "
+                      f"{attack.mean():.4f}, b2 given attack {b2[0]:.3f}, "
+                      f"given abstain {b2[1]:.3f}")
+
+
+CHECKS = {
+    "ville": ville, "weighted": weighted, "nexcp": nexcp, "buffer": buffer,
+    "collapse": collapse,
+}
 
 
 def main() -> None:

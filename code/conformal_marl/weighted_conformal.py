@@ -23,7 +23,7 @@ Two constructions handle the two failure modes:
    guarantee -- between the ratio-free heuristic (valid but for a different, shifted
    target) and raw importance sampling (unbiased mean but no coverage statement).
 
-2. :func:`nexcp_p_values` / :func:`nexcp_coverage` -- **non-exchangeable conformal**
+2. :func:`nexcp_p_values` / :func:`nexcp_coverage_bound` -- **non-exchangeable conformal**
    (Barber, Candes, Ramdas & Tibshirani, Annals of Statistics 2023) with fixed
    **time-decay** weights ``w_i = rho_decay^{(t - i)}``. This is the conformal counterpart
    of Foerster et al.'s heuristic time-discount of stale replay data: recent
@@ -159,7 +159,7 @@ def time_decay_weights(n: int, rho_decay: float) -> chex.Array:
     points decay geometrically. ``rho_decay in (0, 1]``; ``rho_decay = 1`` recovers
     uniform (ordinary exchangeable conformal). These are *fixed* (data-independent)
     weights -- the regime in which Barber et al. (2023, Thm 2a / Cor 1) give the clean
-    coverage-gap bound used by :func:`nexcp_coverage`.
+    coverage-gap bound used by :func:`nexcp_coverage_bound`.
 
     Returns ``(n,)`` weights, **unnormalised** (callers that want a convex combination
     normalise; the coverage bound uses the normalised version including the test point).
@@ -187,7 +187,7 @@ def nexcp_p_values(
 
     This is the conformal analogue of a heuristic "discount stale replay data" rule:
     the discount ``rho_decay`` is exactly the NexCP weight, and the resulting coverage
-    gap is bounded (see :func:`nexcp_coverage`). Calibration scores must be in
+    gap is bounded (see :func:`nexcp_coverage_bound`). Calibration scores must be in
     chronological order (oldest first).
 
     Returns ``(B,)`` p-values in ``(0, 1]``.

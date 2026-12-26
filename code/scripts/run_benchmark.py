@@ -3,7 +3,7 @@
 The heavy JaxMARL benchmarks (SMAX, Overcooked) need a GPU to train to a meaningful
 policy; the cheap ones (Simultaneous-Attack, MPE ``simple_spread``) run fine on CPU.
 This script is the single, parameterised driver the user runs on Colab/GPU to produce
-camera-ready figures, *and* the thing CI can run end-to-end at ``--smoke`` scale on CPU
+larger-scale figures, *and* the thing CI can run end-to-end at ``--smoke`` scale on CPU
 to prove the pipeline is wired correctly.
 
 It does **not** re-implement the experiments: it dispatches to the existing, tested
@@ -36,7 +36,7 @@ Usage::
     uv run python scripts/run_benchmark.py --env simu  --experiment selection --smoke
     uv run python scripts/run_benchmark.py --env overcooked --experiment detection --smoke
 
-    # GPU, camera-ready (Colab):
+    # GPU, full scale (Colab):
     uv run python scripts/run_benchmark.py --env overcooked --experiment detection --full \
         --layout cramped_room
     uv run python scripts/run_benchmark.py --env overcooked --experiment detection --full \
@@ -100,7 +100,7 @@ ENV_TABLE: dict[str, dict] = {
 # Detection knobs:
 #   train_steps : IQL budget per seed for the target-env policy (the thing a GPU buys).
 #   seeds       : number of partner-swap seeds for the delay distribution.
-#   pre_len/post_len : stream lengths around the swap (post is the anytime-valid window).
+#   pre_len/post_len : stream lengths around the swap (post must be long enough to recover lost wealth).
 #   n_h0/h0_len : Simu false-alarm lab size (cheap; CPU even in --full).
 # Selection knobs:
 #   train_steps : IQL budget per seed (per sampler).
@@ -180,7 +180,7 @@ def run_detection(env_key: str, scale: str, args) -> dict:
     print("\n================= SUMMARY =================")
     print(f"[{meta['label']} | detection | {scale}] delta={args.delta}")
     print(f"  Simu conformal achieved false-alarm: {calib['fa_conf']:.4f} "
-          f"(Ville bound <= {args.delta})")
+          f"(nominal delta={args.delta})")
     if heavy is not None:
         nc, mc, ac = db._delay_stats(heavy["conf_delays"])
         nn, mn, an = db._delay_stats(heavy["aes_delays_oc_native"])
@@ -316,7 +316,7 @@ def main() -> None:
     grp.add_argument("--smoke", action="store_const", dest="scale", const="smoke",
                      help="tiny CPU/CI-time config (the locally-verifiable path)")
     grp.add_argument("--full", action="store_const", dest="scale", const="full",
-                     help="full GPU config (camera-ready; GPU-untested locally)")
+                     help="full GPU config (larger scale; GPU-untested locally)")
     ap.set_defaults(scale="smoke")
     ap.add_argument("--delta", type=float, default=0.05, help="Ville level / target false-alarm")
     ap.add_argument("--seed", type=int, default=0)

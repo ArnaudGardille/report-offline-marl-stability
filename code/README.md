@@ -33,14 +33,14 @@ Run from `code/`. Everything in the paper runs on CPU. Figures go to `results/`
 
 | In the paper | Command (`uv run python scripts/…`) | Output |
 | --- | --- | --- |
-| Fig. 1 and 2, Table 1 (seeds 1-16) | `support_starvation.py` | `m6_support_starvation_{collapse,iff}.png` |
-| Table 1 (seeds 17-32) | `support_starvation.py --base-seed 1000` ⚠️ | printed counts |
+| Fig. 1 and 2, Table 1 (first set of 16 seeds) | `support_starvation.py` | `m6_support_starvation_{collapse,iff}.png` |
+| Table 1 (second set of 16 seeds) | `support_starvation.py --base-seed 1000` ⚠️ | printed counts |
 | Fig. 3, recovery after a partner change | `recovery_benchmark.py --full --seeds 12` | `recovery_MPE_simple_spread_v3_scripted_full.png` |
 | Fig. 4, Table 2 (MPE) | `detection_benchmark.py --env mpe` | `m8_detection_mpe.png` |
 | Fig. 5, Table 2 (Overcooked) | `detection_benchmark.py --env overcooked` | `m5_detection_vs_aes.png` |
 | §4.4, false alarms with a frozen calibration set | `frozen_calibration_check.py` | printed |
 | §5.3, p-values on null streams | `calibration_diagnostic.py simu`, then `mpe` | `m_calibration_pvalues_<env>.png` |
-| §5.3, Ville check, corrected p-values, buffer sizes | `paper_checks.py` | printed |
+| §4.6 and §5.3, collapsed batches, Ville check, corrected p-values, buffer sizes | `paper_checks.py` | printed |
 
 ⚠️ This second run also overwrites the figures of the first one. Restore them with
 `git checkout results/`, or run it before the first.
@@ -123,13 +123,16 @@ GPU runs. `_smoke` marks throwaway runs (gitignored), `_full` complete ones.
 **Add a sampler.** Register a function; the training loop does not change.
 
 ```python
+from conformal_marl.samplers import register_sampler
+
 @register_sampler("my_sampler")
 def my_sampler(buffer, buffer_state, rng, ctx, batch_size):
     ...
     return batch, weights, info   # weights multiply each agent's squared TD error
 ```
 
-Select it with `IQLConfig(sampler_name="my_sampler")`. `ctx` holds the networks, the current
+Import the module that defines it, then select it with
+`IQLConfig(sampler_name="my_sampler")`. `ctx` holds the networks, the current
 ε and a fresh calibration batch. Existing samplers:
 
 | Name | Draw | Loss weights |
@@ -140,7 +143,7 @@ Select it with `IQLConfig(sampler_name="my_sampler")`. `ctx` holds the networks,
 | `policy_floor` | as `conformal_policy`, mixed with a uniform floor | p-value |
 | `exact_ratio_floor` | as `exact_ratio`, mixed with a uniform floor | importance ratio ρ |
 
-**Add an environment.** Add a builder to `envs/registry.py`. The detection benchmark rejects
+**Add an environment.** Write a builder in `envs/registry.py` and add it to `_BUILDERS`. The detection benchmark rejects
 environments whose legal actions depend on the state, such as SMAX: its scripted swap assumes
 a fixed action set.
 

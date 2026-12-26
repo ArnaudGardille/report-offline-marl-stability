@@ -1,7 +1,8 @@
 """Detection delay of the conformal martingale vs an AES-based detector (M5 P1).
 
 We compare two drift detectors on a controlled partner-swap and report detection delay.
-The AES threshold is tuned on null streams to the martingale's achieved false-alarm rate:
+The AES threshold is the smallest one whose false-alarm rate on null streams is at most
+``delta``; the martingale's achieved rate is reported next to it:
 
 * **Conformal test martingale** (ours, ``conformal_marl.martingale`` / ``controller`` Channel
   A): watches the stream of conformal p-values (incoming transitions scored against a
@@ -20,10 +21,9 @@ Experimental protocol
 ----------------------
 1. **False-alarm lab on Simultaneous-Attack (cheap).** Generate many *no-swap* (H0)
    streams. The conformal detector's threshold is fixed by Ville (``1/delta``); we measure
-   its **achieved** H0 false-alarm rate. We then **sweep the AES detector's z-threshold and
-   pick the one whose H0 false-alarm rate matches the conformal detector's achieved rate**
-   -- so the two detectors are compared at *exactly* the same empirical false-alarm, not
-   just the same nominal level. (We also report the AES threshold for the nominal delta.)
+   its achieved H0 false-alarm rate. We then sweep the AES detector's z-threshold and pick
+   the smallest one whose H0 false-alarm rate is at most ``delta``, the most sensitive
+   choice within that budget. The two achieved rates need not be equal.
 
 2. **Detection delay on Overcooked (the real benchmark).** For each seed, build a
    partner-swap stream (reusing the M4 swap infrastructure), compute *both* the conformal
@@ -209,7 +209,7 @@ def h0_signals_jax(env, info, net, params_self, hidden_dim, length, key, gamma=0
 
 # ------------------------------------------------------------------ calibration (Simu)
 def calibrate_on_simu(delta, n_h0, h0_len, seed):
-    """Simultaneous-Attack false-alarm lab: match AES's threshold to conformal's rate.
+    """Simultaneous-Attack false-alarm lab: tune the AES threshold to at most ``delta``.
 
     Trains a short Simu policy, generates ``n_h0`` no-swap H0 streams, and:
 
@@ -217,8 +217,7 @@ def calibrate_on_simu(delta, n_h0, h0_len, seed):
       **achieved** H0 false-alarm rate ``fa_conf``;
     * builds the frozen AES reference (mean/std of the proxy) from a long H0 stream;
     * sweeps the AES z-threshold and picks the smallest threshold whose H0 false-alarm
-      rate is ``<= fa_conf`` (matching the conformal detector's achieved rate, the
-      like-for-like operating point).
+      rate is ``<= delta``. ``fa_conf`` is a diagnostic, not the target.
 
     Returns a dict with the achieved rates, the chosen AES threshold, the AES reference
     stats, and the trained policy bundle (reused for the Overcooked run is *not* done --
@@ -283,8 +282,7 @@ def calibrate_on_simu(delta, n_h0, h0_len, seed):
     # delta rather than conformal's *achieved* rate, because Ville's bound is loose so the
     # conformal achieved rate is often ~0 at finite n, which would force AES to an
     # arbitrarily conservative threshold -- targeting the shared budget delta is the fair,
-    # well-posed operating point. ``fa_conf`` is reported as a diagnostic (it confirms the
-    # Ville bound holds: fa_conf <= delta).
+    # well-posed operating point. ``fa_conf`` is reported as a diagnostic.
     feasible = np.where(aes_fa <= delta + 1e-9)[0]
     if feasible.size > 0:
         matched_idx = int(feasible[0])  # smallest z meeting the budget -> most sensitive
@@ -372,10 +370,9 @@ def detection_delay_env(calib, delta, seeds, pre_len, post_len, env_name,
     # Train one calibration policy, generate no-swap (H0) streams *on this env*, set the AES
     # reference + threshold to hit the shared budget delta on the env itself (not
     # transferred from Simu). Also measure the conformal detector's achieved H0 false-alarm
-    # here, so the matched-budget claim is checked on this env too. This is the fairest
-    # possible AES baseline: if it still loses on delay when natively calibrated, the
-    # conformal advantage is robust; if it wins, the honest differentiator is the
-    # guarantee/transfer, not raw delay.
+    # here, so the matched-budget claim is checked on this env too. The
+    # reference and threshold come from the first seed's policy and are reused for the other
+    # seeds, whereas the martingale gets a new calibration set per seed: this may penalise AES.
     cal_seed = seeds[0]
     cal_params = jax.block_until_ready(train(jax.random.PRNGKey(cal_seed)))["final_params"]
     n_oc_h0 = 60
@@ -628,7 +625,10 @@ def main() -> None:
     fig_name = "m8_detection_mpe.png" if args.env == "mpe" else "m5_detection_vs_aes.png"
     fig = RESULTS_DIR / fig_name
     if args.replot is not None:
-        stored = json.loads(args.replot.read_text())
+        try:
+            stored = json.loads(args.replot.read_text())
+        except (OSError, json.JSONDecodeError) as err:
+            ap.error(f"cannot read {args.replot}: {err}")
         # Runs stored before M8 use the key "overcooked".
         heavy = stored["heavy"] if "heavy" in stored else stored["overcooked"]
         stored_env = stored.get("env", "overcooked")
@@ -643,8 +643,8 @@ def main() -> None:
     oc = None
     if not args.no_heavy:
         seeds = list(range(args.seed, args.seed + args.seeds))
-        # post_len: an anytime-valid test legitimately accumulates evidence over a long
-        # post-change window (its defining strength). Overcooked's weak per-step KL (near-
+        # post_len: the wealth lost during the calm period must be recovered before an alarm,
+        # so the post-change window has to be long enough. Overcooked's weak per-step KL (near-
         # random co-players) needs a long window; MPE's non-trivial policy gives a much
         # stronger per-step signal, so a shorter window suffices there.
         if args.env == "mpe":
