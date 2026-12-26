@@ -78,16 +78,6 @@
 \showeprint[arxiv]{1702.08887}~[cs.AI]
 
 
-\bibitem[\protect\citeauthoryear{Kolter}{Kolter}{2011}]%
-        {kolter2011fixed}
-\bibfield{author}{\bibinfo{person}{J.~Zico Kolter}.}
-  \bibinfo{year}{2011}\natexlab{}.
-\newblock \showarticletitle{The Fixed Points of Off-Policy {TD}}. In
-  \bibinfo{booktitle}{\emph{Advances in Neural Information Processing Systems
-  (NeurIPS)}}.
-\newblock
-
-
 \bibitem[\protect\citeauthoryear{Lahire, Geist, and Rachelson}{Lahire
   et~al\mbox{.}}{2022}]%
         {lahire2022large}
@@ -113,6 +103,18 @@
   in Neural Information Processing Systems (NeurIPS)}}.
 \newblock
 \showeprint[arxiv]{1706.02275}~[cs.LG]
+
+
+\bibitem[\protect\citeauthoryear{Massart}{Massart}{1990}]%
+        {massart1990tight}
+\bibfield{author}{\bibinfo{person}{Pascal Massart}.}
+  \bibinfo{year}{1990}\natexlab{}.
+\newblock \showarticletitle{The Tight Constant in the
+  {Dvoretzky--Kiefer--Wolfowitz} Inequality}.
+\newblock \bibinfo{journal}{\emph{The Annals of Probability}}
+  \bibinfo{volume}{18}, \bibinfo{number}{3} (\bibinfo{year}{1990}),
+  \bibinfo{pages}{1269--1283}.
+\newblock
 
 
 \bibitem[\protect\citeauthoryear{Matignon, Laurent, and Fort-Piat}{Matignon

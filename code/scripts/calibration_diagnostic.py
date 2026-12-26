@@ -1,10 +1,9 @@
 """Conformal p-value calibration diagnostic (reviewer request).
 
 Are the conformal p-values actually (super-)uniform in the nominal regime, and do they
-degrade under drift? This is the calibration check that backs the validity claims of the
-detector (Section 4.4) and the selection rule (Section 4.3): under H0 the inductive
-p-values of Eq. (12), ranked against a *frozen* fresh calibration set, should be ~Uniform;
-under a partner-policy swap they should concentrate near 0 (a drifted transition is
+degrade under drift? On null streams the inductive p-values of Section 4.2, ranked against a
+*frozen* fresh calibration set, are conservative on average but far from uniform, because
+most scores are tied (paper, Section 5.3). Under a partner-policy swap they should concentrate near 0 (a drifted transition is
 non-conforming -> large score -> small p).
 
 We reuse the *validated* M4/M5 pipeline verbatim:
@@ -14,12 +13,12 @@ We reuse the *validated* M4/M5 pipeline verbatim:
 No new scoring/calibration code is introduced, so the numbers here are exactly the
 p-values the detector consumes.
 
-Outputs (gitignored ``code/`` dirs):
-  * ``results/m_calibration_pvalues.png`` -- (a) QQ-plot under H0 vs Uniform,
+Outputs (``results/`` is committed, ``outputs/`` is gitignored):
+  * ``results/m_calibration_pvalues_<env>.png`` -- (a) QQ-plot under H0 vs Uniform,
     (b) histograms H0 vs post-swap;
-  * ``outputs/m_calibration_pvalues.json`` -- the calibration statistics.
+  * ``outputs/m_calibration_pvalues_<env>.json`` -- the calibration statistics.
 
-Run: ``uv run python scripts/calibration_diagnostic.py``
+Run: ``uv run python scripts/calibration_diagnostic.py [simu|mpe]``
 """
 
 from __future__ import annotations

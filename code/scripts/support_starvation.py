@@ -1,47 +1,25 @@
-"""M6' support-starvation demonstration -- the paper's rigorous centerpiece.
+"""Selection-collapse ablation on Simultaneous-Attack (N=3).
 
-This script turns the M3 negative result (ratio-free conformal *selection* is
-null-to-negative on Simultaneous-Attack, collapsing some seeds to the all-abstain
-consensus) into a theorem-backed finding. The support-starvation theorem (paper
-section "support-starvation") says conformal reweighting makes IQL compute the best
-response of a **support-starved** perceived MDP, which coincides with the *true* best
-response **iff** both
+Compatibility *selection* (rank a large batch by conformal p-value, keep the most
+compatible transitions) makes some seeds collapse to the all-abstain consensus, whereas
+uniform replay reaches the optimum. This script measures the collapse and separates the
+ingredients that could cause or repair it. Figures:
 
-    (a) the weights equal the exact importance ratio rho, AND
-    (b) the reweighted visitation support covers the BR support: supp(d_w) >= supp(d^BR).
-
-Ratio-free conformal selection violates both, hence the Simu collapse. We demonstrate
-all of this empirically on Simultaneous-Attack (N=3), reusing the M3 IQL infrastructure.
-
-Three deliverables (each a committed figure):
-
-1. **Quantify the starvation** (``m6_support_starvation_metric.png``): the effective
-   replay mass on the best-response support -- ``P(all-attack joint action in the
-   trained batch)`` -- versus environment steps, for ``uniform`` vs ``conformal_policy``
-   vs ``exact_ratio``. Conformal *selection* drives the all-attack mass toward 0 (starves
-   condition (b)); uniform retains it.
-
-2. **Connect starvation to the collapse** (``m6_support_starvation_collapse.png``): a
-   per-seed scatter of *final* all-attack replay mass against *final* greedy return,
-   showing the collapsed seeds are exactly those whose conformal-selected support lost
-   the all-attack transitions (mass -> 0 <=> return -> 0).
-
-3. **Verify the theorem's "iff"** (``m6_support_starvation_iff.png``): exact-ratio
-   weighting **with** the support floor (``exact_ratio_floor``: both conditions)
-   recovers the true best response (return -> 1, no collapses); dropping the exact ratio
-   (``policy_floor``: floor on, ratio-free weights -> condition (a) fails) **or** dropping
-   the support floor (``exact_ratio`` no floor -> condition (b) fails) collapses it.
-
-Honesty note: this is meant to *explain a negative*. The win is a clean, interpretable
-demonstration that pins the two theorem conditions -- not a performance number. The
-script reports exactly what it measures (collapse counts, the starvation trajectory, the
-per-seed link, the iff table) and manufactures nothing.
+1. ``m6_support_starvation_metric.png``: share of all-attack joint actions in the trained
+   batch versus environment steps, for the samplers without a floor.
+2. ``m6_support_starvation_collapse.png``: per-seed final all-attack share against final
+   return. Both are outcomes of the same run, so their association is descriptive: it does
+   not show that losing the transitions *causes* the collapse.
+3. ``m6_support_starvation_iff.png``: final return for six samplers.
+   ``rho_uniform_draw`` (``exact_ratio_floor`` with floor 1) draws uniformly and weights
+   the loss by the exact ratio. It is the control that tells whether the floor is needed
+   in itself or only repairs rank-based selection. ``exact_ratio_rho`` is the same
+   sampler with floor 0.
 
 Usage::
 
-    uv run python scripts/support_starvation.py              # 16 seeds (default)
-    uv run python scripts/support_starvation.py --seeds 24
-    uv run python scripts/support_starvation.py --floor 0.3  # support-floor magnitude
+    uv run python scripts/support_starvation.py                    # 16 seeds, base seed 0
+    uv run python scripts/support_starvation.py --base-seed 1000   # second set of seeds
 """
 
 from __future__ import annotations
@@ -74,6 +52,8 @@ COLORS = {
     "exact_ratio": "#55A868",
     "exact_ratio_floor": "#8172B3",
     "policy_floor": "#C44E52",
+    "rho_uniform_draw": "#937860",
+    "exact_ratio_rho": "#CCB974",
 }
 
 
@@ -141,8 +121,8 @@ def plot_starvation_metric(results, out_png: Path):
     ax.set_xlabel("environment steps")
     ax.set_ylabel("P(all-attack joint action in trained batch)")
     ax.set_title(
-        "Support starvation on Simultaneous-Attack (N=3)\n"
-        "effective replay mass on the BR support (bold = mean, thin = per-seed)"
+        "All-attack share of the trained batch, Simultaneous-Attack (N=3)\n"
+        "(bold = mean, thin = per-seed)"
     )
     ax.axhline(0.0, color="grey", linestyle=":", linewidth=1.0, alpha=0.6)
     ax.set_ylim(-0.03, 1.03)
@@ -155,7 +135,7 @@ def plot_starvation_metric(results, out_png: Path):
 
 
 def plot_collapse_link(results, out_png: Path):
-    """Figure 2: per-seed final all-attack mass vs final return (collapse <=> starvation)."""
+    """Figure 2: per-seed final all-attack share vs final return (descriptive)."""
     fig, ax = plt.subplots(figsize=(6.6, 4.6))
     rng = np.random.default_rng(0)
     for sampler in ("uniform", "conformal_policy", "exact_ratio"):
@@ -181,15 +161,15 @@ def plot_collapse_link(results, out_png: Path):
     n_collapsed = int(np.sum(pr < 0.5))
     if n_collapsed:
         ax.annotate(
-            f"{n_collapsed} starved seeds\n(mass -> 0, return -> 0)",
+            f"{n_collapsed} collapsed runs\n(share -> 0, return -> 0)",
             xy=(0.0, 0.0), xytext=(0.18, 0.18), fontsize=8.5,
             arrowprops=dict(arrowstyle="->", color="black", alpha=0.6),
         )
-    ax.set_xlabel("final all-attack replay mass  (support coverage of d_w)")
-    ax.set_ylabel("final greedy return  (1 = best response)")
+    ax.set_xlabel("final all-attack share of the trained batch")
+    ax.set_ylabel("final greedy return  (1 = optimum)")
     ax.set_title(
-        "Collapse is exactly support starvation\n"
-        f"per-seed; conformal samplers pooled corr(mass, return) = {corr:+.2f}"
+        "Collapsed runs end without all-attack transitions\n"
+        f"one point per run, {results['uniform'][3].shape[0]} seeds per sampler"
     )
     ax.axhline(0.5, color="grey", linestyle="--", linewidth=1.0, alpha=0.5)
     ax.set_xlim(-0.05, 1.05)
@@ -203,24 +183,25 @@ def plot_collapse_link(results, out_png: Path):
 
 
 def plot_iff(iff_results, floor: float, out_png: Path):
-    """Figure 3: the iff bar chart -- final return (+collapse counts) per configuration."""
+    """Figure 3: final return and collapse counts per configuration."""
     order = [
-        ("uniform", "uniform\n(no selection)"),
-        ("exact_ratio", "exact_ratio\n(drop floor: cond. b fails)"),
-        ("policy_floor", f"policy_floor f={floor}\n(drop rho: cond. a fails)"),
-        ("exact_ratio_floor", f"exact_ratio_floor f={floor}\n(both conditions)"),
+        ("uniform", "uniform draw\nno weights"),
+        ("rho_uniform_draw", "uniform draw\n" + r"$\rho$ weights"),
+        ("exact_ratio_floor", f"rank selection\nfloor {floor}, " + r"$\rho$ weights"),
+        ("exact_ratio_rho", "rank selection\nno floor, " + r"$\rho$ weights"),
+        ("exact_ratio", "rank selection\nno floor, $p$ weights"),
+        ("policy_floor", f"rank selection\nfloor {floor}, $p$ weights"),
     ]
-    labels, means, stds, colls, colors = [], [], [], [], []
+    labels, means, colls, colors = [], [], [], []
     for key, lab in order:
         _s, _r, _aa, end, _dt = iff_results[key]
         labels.append(lab)
         means.append(float(end.mean()))
-        stds.append(float(end.std()))
         colls.append(int(np.sum(end < 0.5)))
         colors.append(COLORS[key])
     x = np.arange(len(labels))
-    fig, ax = plt.subplots(figsize=(8.4, 4.8))
-    bars = ax.bar(x, means, yerr=stds, capsize=4, color=colors, alpha=0.9,
+    fig, ax = plt.subplots(figsize=(9.6, 4.8))
+    bars = ax.bar(x, means, color=colors, alpha=0.9,
                   edgecolor="black", linewidth=0.6)
     n_seeds = iff_results["uniform"][3].shape[0]
     for i, b in enumerate(bars):
@@ -231,11 +212,11 @@ def plot_iff(iff_results, floor: float, out_png: Path):
                 f"{colls[i]}/{n_seeds}\ncollapsed", ha="center", va="bottom", fontsize=8.0)
     ax.axhline(1.0, color="grey", linestyle=":", linewidth=1.0, alpha=0.7)
     ax.set_xticks(x)
-    ax.set_xticklabels(labels, fontsize=8.5)
-    ax.set_ylabel("final greedy return (1 = best response)")
+    ax.set_xticklabels(labels, fontsize=8.0)
+    ax.set_ylabel("final greedy return (1 = optimum)")
     ax.set_title(
-        "Pinning the support-starvation theorem's 'iff' on Simultaneous-Attack (N=3)\n"
-        f"mean +/- 1 std over {n_seeds} seeds; only exact-rho + support floor recovers the BR"
+        "Which ingredient avoids the collapse? Simultaneous-Attack (N=3)\n"
+        f"mean over {n_seeds} seeds; returns are bimodal (0 or 1)"
     )
     ax.set_ylim(0.0, 1.18)
     ax.grid(True, axis="y", alpha=0.25)
@@ -246,7 +227,7 @@ def plot_iff(iff_results, floor: float, out_png: Path):
 
 # --------------------------------------------------------------------------- main
 def main() -> None:
-    ap = argparse.ArgumentParser(description="M6' support-starvation demonstration")
+    ap = argparse.ArgumentParser(description="Selection-collapse ablation")
     ap.add_argument("--seeds", type=int, default=16)
     ap.add_argument("--base-seed", type=int, default=0)
     ap.add_argument("--floor", type=float, default=0.3, help="support-floor magnitude f")
@@ -257,7 +238,7 @@ def main() -> None:
     seeds, base = args.seeds, args.base_seed
     floor = args.floor
 
-    print(f"\n===== Support-starvation demonstration: Simu N=3, {seeds} seeds =====")
+    print(f"\n===== Selection-collapse ablation: Simu N=3, {seeds} seeds =====")
 
     # --- Part 1+2: the three M3 samplers (floor off) for starvation + collapse link ---
     base_samplers = ["uniform", "conformal_policy", "exact_ratio"]
@@ -278,17 +259,22 @@ def main() -> None:
     print("  -> figures: m6_support_starvation_metric.png, m6_support_starvation_collapse.png")
     print(f"  -> collapse<->starvation pooled corr(final mass, final return) = {corr:+.3f}")
 
-    # --- Part 3: the iff experiment ---
-    print(f"\n[3] iff experiment (support floor f={floor}):")
+    # --- Part 3: which ingredient repairs the collapse? ---
+    print(f"\n[3] Ablation (support floor f={floor}):")
     iff_results = dict(results)  # reuse uniform + exact_ratio (no floor) arms
     for s, fl in (("policy_floor", floor), ("exact_ratio_floor", floor)):
         steps, ret, aa, end, dt = run(env, s, seeds, base, floor=fl)
         iff_results[s] = (steps, ret, aa, end, dt)
+    # Floor 1 makes the selection distribution uniform, leaving only the rho loss weights.
+    iff_results["rho_uniform_draw"] = run(env, "exact_ratio_floor", seeds, base, floor=1.0)
+    iff_results["exact_ratio_rho"] = run(env, "exact_ratio_floor", seeds, base, floor=0.0)
     for key, desc in (
-        ("uniform", "no selection (reference)"),
-        ("exact_ratio", "exact rho, NO floor  [cond (b) support fails]"),
-        ("policy_floor", "ratio-free wts + floor [cond (a) exact-rho fails]"),
-        ("exact_ratio_floor", "exact rho + floor    [both conditions hold]"),
+        ("uniform", "uniform draw, no weights (reference)"),
+        ("rho_uniform_draw", "uniform draw, rho weights"),
+        ("exact_ratio_rho", "rank selection, no floor, rho weights"),
+        ("exact_ratio", "rank selection, no floor, p weights"),
+        ("policy_floor", "rank selection, floor, p weights"),
+        ("exact_ratio_floor", "rank selection, floor, rho weights"),
     ):
         _s, _r, _aa, end, _dt = iff_results[key]
         nc = int(np.sum(end < 0.5))
@@ -297,28 +283,10 @@ def main() -> None:
     plot_iff(iff_results, floor, RESULTS_DIR / "m6_support_starvation_iff.png")
     print("  -> figure: m6_support_starvation_iff.png")
 
-    # --- honest read ---
-    rec = iff_results["exact_ratio_floor"][3]
-    abl_floor = iff_results["exact_ratio"][3]
-    abl_rho = iff_results["policy_floor"][3]
-    print("\n===== Honest read =====")
-    print(
-        f"  Recovering config (exact_ratio_floor): {int(np.sum(rec >= 0.5))}/{seeds} reach BR, "
-        f"mean return {rec.mean():.3f}."
-    )
-    print(
-        f"  Drop support floor (exact_ratio): {int(np.sum(abl_floor < 0.5))}/{seeds} collapse "
-        f"(mean {abl_floor.mean():.3f}) -- condition (b) is necessary."
-    )
-    print(
-        f"  Drop exact ratio (policy_floor): {int(np.sum(abl_rho < 0.5))}/{seeds} collapse "
-        f"(mean {abl_rho.mean():.3f}) -- condition (a) is necessary even with the floor on."
-    )
-
     # --- raw dump (gitignored) ---
     OUTPUTS_DIR.mkdir(parents=True, exist_ok=True)
     dump = {
-        "seeds": seeds, "floor": floor,
+        "seeds": seeds, "base_seed": base, "floor": floor,
         "samplers": {
             k: {
                 "steps": v[0].tolist(),

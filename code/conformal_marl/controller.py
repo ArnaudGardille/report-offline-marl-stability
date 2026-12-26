@@ -3,16 +3,16 @@
 This module wires the M4 conformal test martingale (:mod:`conformal_marl.martingale`)
 into the *replay-control* loop of the pivoted paper. The design principle (paper
 section "two-channel controller") is a clean **separation of concerns** that lets the
-detector adapt replay *without* sacrificing the anytime-valid drift guarantee:
+detector adapt replay *without* changing the alarm channel's false-alarm behaviour:
 
 * **Channel A -- the FROZEN alarm channel.** The M4 grid-mixture martingale run on the
   stream of conformal p-values scored against a **frozen** pre-drift calibration set.
-  Its Ville alarm (``M_t >= 1/delta``) is the *valid* "the perceived environment has
-  drifted" signal: because the calibration set is never adapted, the p-value stream is
-  exchangeable under ``H0`` and Ville's inequality gives ``P(ever alarm | H0) <= delta``
-  -- an anytime false-alarm guarantee that holds no matter how long the stream runs.
-  This channel's output (alarm / first-alarm index) is what the paper reports as the
-  certified change detector.
+  Its Ville alarm (``M_t >= 1/delta``) is a valid "the perceived environment has
+  drifted" signal *when the p-values are conditionally super-uniform given the past*.
+  A frozen calibration set does not ensure that: its calibration error recurs at every
+  step, so ``delta`` is only nominal here (see the note in
+  :mod:`conformal_marl.martingale`). This channel's output (alarm / first-alarm index)
+  is what the paper reports as the change detector.
 
 * **Channel B -- the ADAPTIVE drift-rate channel.** A point estimate of the **drift
   rate** -- the speed at which the perceived environment is moving away from
@@ -29,12 +29,11 @@ Why the separation matters (the validity argument)
 --------------------------------------------------
 If the adaptation in Channel B were allowed to feed back into Channel A's calibration
 set -- e.g. "drift is high, so refresh the calibration set" -- the p-value stream feeding
-the alarm would no longer be exchangeable with a fixed reference, and Ville's inequality
-(which assumes a martingale started at 1 under a *fixed* null) would no longer bound the
-false-alarm probability. By keeping the *adaptation* strictly **downstream** of the
+the alarm would depend on the drift estimate itself, which adds a second way to break the
+conditional super-uniformity Ville's inequality needs. By keeping the *adaptation* strictly **downstream** of the
 frozen martingale (Channel B only *reads* ``log M_t``; it never changes the calibration
-set, the threshold, or the p-values that Channel A consumes), the alarm channel's
-guarantee is preserved exactly while the replay knob still tracks the drift severity.
+set, the threshold, or the p-values that Channel A consumes), the alarm channel
+behaves exactly as it would alone, while the replay knob still tracks the drift severity.
 :func:`two_channel_controller` runs both channels off the *same* frozen p-value stream
 and returns them side by side; :func:`run_with_adaptive_calibration` demonstrates that
 even a *pathological* Channel-B-driven adaptation leaves Channel A's decisions untouched
@@ -202,7 +201,7 @@ def drift_rate_to_half_life(
     ``2^{-age/H}`` decays old transitions faster and replay concentrates on the current
     (post-drift) distribution. The choice of *half-life* as the knob is deliberate: it
     is the most direct lever on replay non-stationarity (it sets how fast the buffer
-    forgets) and it leaves the **alarm** channel untouched, preserving the guarantee.
+    forgets) and it leaves the **alarm** channel untouched.
 
     ``kappa`` sets the sensitivity: a drift rate of ``ln(2)/kappa`` halves the half-life
     once, ``2 ln(2)/kappa`` halves it twice, etc. Pure / elementwise; jit/vmap-able.
@@ -236,7 +235,7 @@ class ControllerResult(NamedTuple):
     ----------
     alarm:
         Channel A. Scalar bool -- did the frozen martingale ever cross ``1/delta``?
-        (``MartingaleResult.crossed``.) This is the certified drift alarm.
+        (``MartingaleResult.crossed``.) This is the drift alarm.
     first_alarm:
         Channel A. Scalar int -- index of the first alarm, or ``-1`` (the detection
         delay relative to a known change point is ``first_alarm - change_point``).
@@ -275,24 +274,24 @@ def two_channel_controller(
 
     Channel A is :func:`run_martingale` with ``reset_on_alarm=True`` (the paper's
     Algorithm 2 alarm, re-arming after each change point) -- its ``crossed`` /
-    ``first_alarm`` / ``alarms`` are the certified detector output. Channel B reads the
+    ``first_alarm`` / ``alarms`` are the detector output. Channel B reads the
     log-wealth of an *un-reset* martingale (``reset_on_alarm=False``, so the slope is
     not corrupted by resets), estimates the drift rate with an EWMA of the log-wealth
     increments, and maps it to a buffer half-life.
 
     Both channels consume the *same* frozen p-values; Channel B never modifies the
-    calibration, the threshold, or the p-values feeding Channel A -- so Channel A's Ville
-    guarantee is untouched by the adaptation (the separation property; see module
+    calibration, the threshold, or the p-values feeding Channel A -- so Channel A's
+    alarms are untouched by the adaptation (the separation property; see module
     docstring and the separation test).
 
     Parameters
     ----------
     p_values:
         ``(T,)`` conformal p-value stream scored against a **frozen** calibration set
-        (conditionally super-uniform under ``H0``).
+        (super-uniform on average over that set, not conditionally on it).
     delta:
-        Ville level for Channel A (threshold ``1/delta``; anytime false-alarm ``<=
-        delta`` under ``H0``).
+        Ville level for Channel A (threshold ``1/delta``). Nominal with a frozen
+        calibration set.
     eps_grid:
         Mixing grid for the martingale (defaults to ``{0.1, ..., 0.9}``).
     beta:

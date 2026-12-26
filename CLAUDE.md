@@ -1,13 +1,15 @@
 # CLAUDE.md
 
-Guidance for Claude Code working in this repository. Read this before editing.
+Guidance for coding agents working in this repository. Read this before editing.
+[`AGENTS.md`](AGENTS.md) only points here.
 
 ## What this repo is
 
 An AAMAS paper — **"Conformal Replay for Off-Policy Multi-Agent Reinforcement Learning"** —
 and its JAX/JaxMARL implementation. The paper is the primary deliverable; the code produces
 its figures. See [`README.md`](README.md) for the project overview and
-[`code/README.md`](code/README.md) for the module-by-module guide.
+[`code/README.md`](code/README.md) for the module map and the command behind each figure,
+table and number of the paper. Keep that table in step with the paper.
 
 - Paper: [`AAMAS_2024_sample.tex`](AAMAS_2024_sample.tex), bib in [`sample.bib`](sample.bib)
 - Code: [`code/`](code/) — a `uv` project, package `conformal_marl`
@@ -17,11 +19,11 @@ its figures. See [`README.md`](README.md) for the project overview and
 These look like bugs and are not. They are the paper's actual findings.
 
 1. **Conformal *selection* collapsing on Simultaneous-Attack is intentional.** Filtering
-   replay toward currently-compatible transitions *starves exploration* and is
-   null-to-negative; this is the **support-starvation theorem** (Theorem 4.2) and the
-   paper's rigorous centerpiece, not a regression. Do **not** try to make `conformal_policy`
-   / `exact_ratio` selection "win" on Simu. The headline is **detection + certified replay**;
-   selection is the reframed negative.
+   replay by rank toward currently-compatible transitions collapses on 6-7 of 32 seeds,
+   while uniform replay never does; it is a finding, not a regression. Do **not** try to make
+   `conformal_policy` / `exact_ratio` selection "win" on Simu. Theorem 4.2 explains how
+   reweighting can fail (lost support, or a distorted partner law). It is **not** an "iff":
+   the exact ratio and a support floor are not each necessary.
 2. **The detection benchmark rejecting action-masked envs (SMAX) is by design.** It raises
    `NotImplementedError` for masked envs because the fixed scripted-partner intervention and
    all-ones mask assume a state-independent action set. A mask-aware intervention is future
@@ -31,6 +33,17 @@ These look like bugs and are not. They are the paper's actual findings.
    proxy so the comparison exists at all. Don't "correct" it toward a detector AES never had.
 
 If you think one of these is wrong, raise it with the user rather than silently changing it.
+
+## Claims to keep out of the paper and docs
+
+These were checked and are false. Do not reintroduce them.
+
+- "The martingale detects drift faster than AES": on Overcooked the AES-based detector is
+  faster (median 52 vs 120.5 steps) on the seeds it detects.
+- "Anytime false-alarm guarantee" for the RL experiments: they use a frozen calibration set
+  without the margin, so δ is nominal (`code/scripts/frozen_calibration_check.py`).
+- "Detection certifies the replay correction" or "certified replay": Lemma 4.3 does not
+  show it, and no training run uses the corrected p-values.
 
 ## Building the paper
 
@@ -60,6 +73,9 @@ latexmk -f -pdf -interaction=nonstopmode AAMAS_2024_sample.tex
 - Run the full suite before claiming done: `uv run pytest -q`. Per-milestone tests
   are validity gates (martingale `E[M_t]=1`/Ville, p-value super-uniformity, IQL learns) —
   treat a failure there as a scientific regression, not a flaky test.
+- `conformal_marl/autoresearch/` is a separate harness, not part of the paper. During an
+  automated search only its `candidate/` package may change; `frozen/` is read-only
+  ([guide](code/conformal_marl/autoresearch/README.md)).
 - Lint with `uv run ruff check` (line-length 100, target py312).
 
 ## Git / PR workflow
@@ -77,7 +93,7 @@ latexmk -f -pdf -interaction=nonstopmode AAMAS_2024_sample.tex
 
 ## What is and isn't committed
 
-- **Committed:** the `.tex`/`.bib`/`.pdf`/`.bbl`, the camera-ready figures in
+- **Committed:** the `.tex`/`.bib`/`.pdf`/`.bbl`, the figures in
   `code/results/*.png`, the code, and `code/uv.lock`.
 - **Gitignored (do not commit):** `sources/` (bulky, partly copyrighted reference PDFs —
   never push these), `code/outputs/` and `*.npz` (regenerable raw run data),
@@ -88,7 +104,7 @@ latexmk -f -pdf -interaction=nonstopmode AAMAS_2024_sample.tex
 
 The milestone figures are `code/results/m<milestone>_<name>[_<env>_<layout>].png` (env/layout
 folded into the name so layouts don't clobber each other). Newer experiment figures append a
-scale tag: `_smoke` = throwaway CPU/CI artifact (gitignored), `_full` = camera-ready GPU run,
+scale tag: `_smoke` = throwaway CPU/CI artifact (gitignored), `_full` = complete run,
 and may drop the `m<milestone>_` prefix. The paper's `\graphicspath` includes `{code/results/}`.
 
 ## Memory
@@ -96,6 +112,6 @@ and may drop the `m<milestone>_` prefix. The paper's `\graphicspath` includes `{
 Persistent notes live in
 `/Users/arnaud/.claude/projects/-Users-arnaud-Development-report-offline-marl-stability/memory/`
 (indexed by `MEMORY.md`). Key entries: the paper direction, the JAX implementation plan, the
-results summary, and the research-directions verdicts behind the detection/certified-replay
-pivot. Memories are point-in-time — verify file:line claims against current code before relying
-on them.
+results summary, and the research-directions verdicts behind the move
+away from selection. Memories are point-in-time — verify file:line claims against current
+code before relying on them.

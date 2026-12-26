@@ -1,4 +1,4 @@
-"""Rigorous validity gate for the M6' certified-replay constructions.
+"""Rigorous validity gate for the M6' weighted-conformal constructions.
 
 Two finite-sample guarantees, each tested on a **synthetic, controlled covariate
 shift** (no environment -- fast, and the math is exercised in isolation):

@@ -25,7 +25,7 @@ curves with inter-seed bands and a **pre-registered** paired verdict:
 
 We also print the **drop magnitude** at the swap: if it is negligible the env was too
 forgiving and the test had no teeth (MPE simple_spread is symmetric; Overcooked is the
-headline env -- see ``code/RUN_ON_GPU.md``). Honest by construction: whatever we find is
+main target -- see ``code/RUN_ON_GPU.md``). Honest by construction: whatever we find is
 reported.
 
 Usage::
