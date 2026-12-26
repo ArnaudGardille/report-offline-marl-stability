@@ -38,7 +38,7 @@ Both detectors see the *same* incoming transitions (so the comparison is like-fo
 the conformal detector reads their p-values, the AES detector reads their TD errors. We
 report whichever wins on delay. Any miss, tie, or AES win is reported as-is: on
 Overcooked the AES-based detector tuned there is faster on the seeds it detects (median
-22 vs 120 steps) but detects fewer of them (5/8 vs 7/8).
+52 vs 120.5 steps) but detects fewer of them (6/8 vs 8/8).
 
 Outputs
 -------

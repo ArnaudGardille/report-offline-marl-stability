@@ -9,8 +9,8 @@ to prove the pipeline is wired correctly.
 It does **not** re-implement the experiments: it dispatches to the existing, tested
 machinery --
 
-* ``detection``  -> :mod:`detection_benchmark` (conformal martingale vs AES at matched
-  false-alarm; calibrated on the cheap Simu lab, detection delay measured after a
+* ``detection``  -> :mod:`detection_benchmark` (conformal martingale vs AES-based
+  detector; AES threshold tuned on null streams, detection delay measured after a
   controlled partner swap on the target env);
 * ``selection``  -> :mod:`ablation` (``uniform`` vs ``conformal_policy`` / ``exact_ratio``
   replay selection; optimality-vs-steps with inter-seed bands).

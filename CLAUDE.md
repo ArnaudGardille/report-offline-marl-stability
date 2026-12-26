@@ -1,13 +1,15 @@
 # CLAUDE.md
 
-Guidance for Claude Code working in this repository. Read this before editing.
+Guidance for coding agents working in this repository. Read this before editing.
+[`AGENTS.md`](AGENTS.md) only points here.
 
 ## What this repo is
 
 An AAMAS paper — **"Conformal Replay for Off-Policy Multi-Agent Reinforcement Learning"** —
 and its JAX/JaxMARL implementation. The paper is the primary deliverable; the code produces
 its figures. See [`README.md`](README.md) for the project overview and
-[`code/README.md`](code/README.md) for the module-by-module guide.
+[`code/README.md`](code/README.md) for the module map and the command behind each figure,
+table and number of the paper. Keep that table in step with the paper.
 
 - Paper: [`AAMAS_2024_sample.tex`](AAMAS_2024_sample.tex), bib in [`sample.bib`](sample.bib)
 - Code: [`code/`](code/) — a `uv` project, package `conformal_marl`
@@ -37,7 +39,7 @@ If you think one of these is wrong, raise it with the user rather than silently 
 These were checked and are false. Do not reintroduce them.
 
 - "The martingale detects drift faster than AES": on Overcooked the AES-based detector is
-  faster (median 22 vs 120 steps) on the seeds it detects.
+  faster (median 52 vs 120.5 steps) on the seeds it detects.
 - "Anytime false-alarm guarantee" for the RL experiments: they use a frozen calibration set
   without the margin, so δ is nominal (`code/scripts/frozen_calibration_check.py`).
 - "Detection certifies the replay correction" or "certified replay": Lemma 4.3 does not
@@ -71,6 +73,9 @@ latexmk -f -pdf -interaction=nonstopmode AAMAS_2024_sample.tex
 - Run the full suite before claiming done: `uv run pytest -q`. Per-milestone tests
   are validity gates (martingale `E[M_t]=1`/Ville, p-value super-uniformity, IQL learns) —
   treat a failure there as a scientific regression, not a flaky test.
+- `conformal_marl/autoresearch/` is a separate harness, not part of the paper. During an
+  automated search only its `candidate/` package may change; `frozen/` is read-only
+  ([guide](code/conformal_marl/autoresearch/README.md)).
 - Lint with `uv run ruff check` (line-length 100, target py312).
 
 ## Git / PR workflow

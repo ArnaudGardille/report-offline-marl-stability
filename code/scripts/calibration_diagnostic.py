@@ -15,9 +15,9 @@ No new scoring/calibration code is introduced, so the numbers here are exactly t
 p-values the detector consumes.
 
 Outputs (gitignored ``code/`` dirs):
-  * ``results/m_calibration_pvalues.png`` -- (a) QQ-plot under H0 vs Uniform,
+  * ``results/m_calibration_pvalues_<env>.png`` -- (a) QQ-plot under H0 vs Uniform,
     (b) histograms H0 vs post-swap;
-  * ``outputs/m_calibration_pvalues.json`` -- the calibration statistics.
+  * ``outputs/m_calibration_pvalues_<env>.json`` -- the calibration statistics.
 
 Run: ``uv run python scripts/calibration_diagnostic.py``
 """

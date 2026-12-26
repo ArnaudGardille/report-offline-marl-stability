@@ -1,5 +1,9 @@
 # Constrained MARL autoresearch harness
 
+> Not part of the paper. This harness lets an automated researcher look for replay methods
+> that beat uniform replay, without being able to change how they are scored. For the rest of
+> the code, see the [code README](../../README.md).
+
 This package separates the one file an automated researcher may edit from the benchmark
 that decides whether the edit helped.
 
@@ -133,7 +137,8 @@ and no Simultaneous-Attack support regression. Promotion scores against uniform 
 paired seeds, reported on the confirmatory stage and never gating. It is reported
 rather than enforced deliberately: a gate no known method clears prunes the whole
 search and produces an uninterpretable null instead of a finding, so promoting this
-comparison to a gate should follow evidence that something passes it. Note also that
+comparison to a gate should follow evidence that something passes it.
+
 All shipped learning scenarios draw `large_batch_size=256`, train on `batch_size=64`,
 and use a non-zero support floor, so selection is exercised rather than collapsing to
 loss weighting over the full draw.

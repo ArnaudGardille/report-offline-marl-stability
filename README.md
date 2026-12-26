@@ -7,7 +7,7 @@ stored transition as its *conformity* to the other agents' **current** policies 
 measured with conformal prediction.
 
 - **Paper (LaTeX):** [`AAMAS_2024_sample.tex`](AAMAS_2024_sample.tex) → [`AAMAS_2024_sample.pdf`](AAMAS_2024_sample.pdf)
-- **Code (JAX/JaxMARL):** [`code/`](code/) — see [`code/README.md`](code/README.md) for the full module-by-module guide
+- **Code (JAX/JaxMARL):** [`code/`](code/) — see [`code/README.md`](code/README.md) to reproduce the paper and find your way in the code
 - **GPU / Colab runbook:** [`code/RUN_ON_GPU.md`](code/RUN_ON_GPU.md)
 
 ## The idea in one paragraph
@@ -44,10 +44,10 @@ that one score, three uses follow.
 
    | Detector | MPE: detected, median delay | Overcooked: detected, median delay |
    | --- | --- | --- |
-   | Martingale, 1/δ = 20 | 8/8, 25.5 | 7/8, 120 |
-   | AES-based, tuned in the target env | 6/8, 86 | 5/8, 22 |
+   | Martingale, 1/δ = 20 | 8/8, 23 | 8/8, 120.5 |
+   | AES-based, tuned in the target env | 5/8, 89 | 6/8, 52 |
 
-   Neither is uniformly faster. The martingale's delay grows with the calm period before
+   Neither is uniformly faster, and with 8 seeds these numbers are fragile. The martingale's delay grows with the calm period before
    the swap. Flushing the buffer on an alarm did not improve return.
 
 ## Environment suite
@@ -70,13 +70,13 @@ Implemented on an Independent Q-Learning (IQL) backbone via a central env factor
 ├── AAMAS_2024_sample.pdf      # last compiled build (committed)
 ├── sample.bib                 # bibliography
 ├── aamas.cls, ACM-Reference-Format.bst   # AAMAS/acmart class + bst (vendored)
-├── imgs/                      # report/explanatory figures used by the .tex
+├── imgs/                      # figures of the original internship report (not used by the paper)
 ├── notebooks/colab_gpu.ipynb  # GPU runbook for the heavy benchmarks
 ├── code/                      # JAX/JaxMARL implementation (a uv project)
-│   ├── conformal_marl/        # the package: envs, iql, conformal, martingale,
-│   │                          #   controller, weighted_conformal, samplers, …
+│   ├── conformal_marl/        # the package (envs, training, samplers, detector, …)
+│   │   └── autoresearch/      # harness for automated search of replay methods (not in the paper)
 │   ├── scripts/               # runnable experiments & benchmarks
-│   ├── tests/                 # toolchain and scientific validity tests
+│   ├── tests/                 # software and scientific validity tests
 │   ├── results/               # committed camera-ready figures (*.png)
 │   └── outputs/               # raw run JSON (gitignored; regenerable)
 └── sources/                   # reference PDFs (gitignored — bulky/copyrighted)
@@ -102,19 +102,17 @@ The implementation is a self-contained [uv](https://docs.astral.sh/uv/) project 
 below). From `code/`:
 
 ```bash
-uv sync                       # create .venv and install pinned deps
-uv run pytest -q              # full toolchain + scientific validity suite
-
-# main experiments (CPU-smoke scale; GPU for full scale — see code/RUN_ON_GPU.md)
-uv run python scripts/run_benchmark.py --env overcooked --experiment detection --smoke
-uv run python scripts/support_starvation.py        # selection ablation
-uv run python scripts/frozen_calibration_check.py  # false alarms with a frozen calibration set
-uv run python scripts/drift_demo.py                # martingale fires after a known swap
+uv sync                                    # create .venv and install pinned deps
+uv run pytest -q                           # full test suite
+uv run python scripts/support_starvation.py   # one experiment: the selection ablation
 ```
 
-The cheap envs (Simultaneous-Attack, MPE `simple_spread`) train to a meaningful policy on
-CPU in seconds-to-minutes; the heavy SMAX / Overcooked sweeps want a GPU — the Colab
-runbook is [`code/RUN_ON_GPU.md`](code/RUN_ON_GPU.md) with
+**To reproduce the paper**, see the
+[figure-by-figure table](code/README.md#reproduce-the-paper): one command per figure, table
+and quoted number.
+
+Everything in the paper runs on CPU. Larger Overcooked sweeps benefit from a GPU: see
+[`code/RUN_ON_GPU.md`](code/RUN_ON_GPU.md) and
 [`notebooks/colab_gpu.ipynb`](notebooks/colab_gpu.ipynb).
 
 ### Why JAX is pinned to 0.4.30 (do not bump)
@@ -124,24 +122,13 @@ project holds JAX at the last 0.4.x release that still ships it (with `chex < 0.
 regression guard in `code/tests/test_smoke.py` fails loudly if a dependency bump pulls JAX
 forward again. Full rationale in [`code/README.md`](code/README.md#why-jax-is-pinned-to-0430).
 
-## Results
+## Status and open work
 
-Committed camera-ready figures live in [`code/results/`](code/results/) and feed the
-paper's §5:
-
-- `m6_support_starvation_collapse.png`, `m6_support_starvation_iff.png` — rank selection collapses on some Simu seeds; which ingredient avoids it
-- `m8_detection_mpe.png`, `m5_detection_vs_aes.png` — detection delays of the martingale and the AES-based detector
-- `recovery_MPE_simple_spread_v3_scripted_full.png` — forgetting on an alarm does not improve return
-- `m_calibration_pvalues*.png` — conformal p-values on null streams: conservative and heavily tied (not used in the paper)
-
-## Status
-
-The paper reads coherently end-to-end (abstract → §4 theory → §5 real JAX/JaxMARL results).
-The full test suite passes. Known future work: full-scale convergence on the
-masked / partially observable testbeds (SMAX, Overcooked), where the stored-state
-GRU detector already runs but a mask-aware drift *intervention* is still needed for
-the scripted benchmark (the current one guards masked envs out — see the note in
-`code/RUN_ON_GPU.md`), and a conformal-occupancy "correct-the-target" probe.
+- The paper is a preprint. The test suite passes.
+- **Not done yet:** detection under gradual co-learning drift, standard change-point
+  baselines such as CUSUM, and a drift intervention for environments with state-dependent
+  legal actions (SMAX).
+- **Open question raised by the results:** when does stale replay *help* co-learning agents?
 
 ## Citation
 

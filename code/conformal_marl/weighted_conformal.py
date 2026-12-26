@@ -2,7 +2,9 @@
 
 This module supplies the **finite-sample validity machinery** that the exact-ratio
 replay score was missing. The results are about p-values, not about the value function
-learned from replayed batches; no training run uses these corrections. M3 gave two non-conformity scores -- the ratio-free
+learned from replayed batches; no training run uses these corrections.
+
+M3 gave two non-conformity scores -- the ratio-free
 ``A^policy`` and the exact ``A^exact = -log rho`` -- and ranked them with the *plain*
 inductive conformal p-value :func:`conformal_marl.conformal.conformal_p_values`. That
 p-value is only valid when the scored transition is **exchangeable** with the

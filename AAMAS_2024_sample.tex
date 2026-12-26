@@ -82,7 +82,7 @@ a known shift; we check this on synthetic score streams, not inside training.
 environment. Its anytime false-alarm bound requires conditionally valid
 $p$-values; we show that a frozen calibration set does not provide them, and give
 a finite-sample margin that does for independent scores. After an abrupt scripted
-partner swap the detector fires on $8/8$ seeds in MPE and $7/8$ in Overcooked,
+partner swap the detector fires on $8/8$ seeds in both MPE and Overcooked,
 with a delay that grows with the length of the calm period before the swap.
 Flushing the buffer on an alarm did not improve return. We study the approach on
 controlled environments built to isolate perceived non-stationarity.
@@ -846,24 +846,29 @@ benefit of selection over uniform replay.
 
 \paragraph{Validity of the detector.} On $20{,}000$ synthetic streams of $200$
 i.i.d.\ uniform $p$-values, the grid mixture ever crosses $1/\delta$ with frequency
-$0.040$ at $\delta=0.1$ and $0.019$ at $\delta=0.05$, below the Ville
+$0.041$ at $\delta=0.1$ and $0.020$ at $\delta=0.05$, below the Ville
 bound~\eqref{eq:ville}. This checks the test itself, not the $p$-values. On real
 null streams the $p$-values are far from uniform: their mean is $0.91$ on
 Simultaneous-Attack and $0.81$ on MPE, and $\mathbb{P}(p\le0.05)$ is $0.023$ and
-$0.007$, because most scores are tied at the most conforming value. They are
+$0.006$, because most scores are tied at the most conforming value. They are
 conservative on average, and we observed no false alarm on the null streams of these
 experiments. As explained in Section~\ref{sec:detection}, this is an empirical
 observation, not the guarantee~\eqref{eq:ville}.
 
 \paragraph{Detection delays.} Table~\ref{tab:detection} gives all delays. On MPE
-\texttt{simple\_spread} the martingale fires on $8/8$ seeds, $21$--$29$ steps after
-the swap. With the threshold tuned in Simultaneous-Attack, the AES-based detector
-fires on $4/8$ seeds, often earlier when it does (median $11.5$); tuned on MPE, it
-fires on $6/8$ and later (median $86$). On Overcooked the order reverses: the
-martingale is more reliable ($7/8$) but slow (median $120$), whereas the AES-based
-detector tuned on Overcooked fires on $5/8$ seeds with a median delay of $22$.
-Neither detector is uniformly faster. The martingale needs no threshold tuning, since
-$1/\delta$ is fixed, but it does need a fresh calibration set in each environment.
+\texttt{simple\_spread} the martingale fires on $8/8$ seeds, $22$--$33$ steps after
+the swap. The AES-based detector fires on $5/8$ seeds when tuned on MPE (median $89$)
+and on $2/8$ when tuned in Simultaneous-Attack. On Overcooked the martingale again
+fires on $8/8$ seeds, but slowly (median $120.5$), whereas the AES-based detector tuned
+on Overcooked fires on $6/8$ seeds with a median delay of $52$. Neither detector is
+uniformly faster. The martingale needs no threshold tuning, since $1/\delta$ is fixed,
+but it does need a fresh calibration set in each environment.
+
+With $8$ seeds these numbers are fragile. An earlier version of the code gave, for the
+martingale and the AES-based detector tuned in the target environment, $8/8$ (median
+$25.5$) and $6/8$ ($86$) on MPE, and $7/8$ ($120$) and $5/8$ ($22$) on Overcooked. The
+ordering is the same in both runs, but the AES medians on Overcooked differ by a factor
+of two.
 
 \begin{table}[t]
   \caption{Seeds detected and median delay among them, after a scripted partner swap
@@ -876,10 +881,10 @@ $1/\delta$ is fixed, but it does need a fresh calibration set in each environmen
     & \multicolumn{2}{c}{MPE} & \multicolumn{2}{c}{Overcooked} \\
     Detector & Det. & Delay & Det. & Delay \\
     \midrule
-    Martingale, $1/\delta=20$ & $8/8$ & $25.5$ & $7/8$ & $120$ \\
-    AES-based, tuned in target env. & $6/8$ & $86$ & $5/8$ & $22$ \\
-    AES-based, tuned in bandit & $4/8$ & $11.5$ & $0/8$ & --- \\
-    \quad with pre-swap reference & $0/8$ & --- & $2/8$ & $92$ \\
+    Martingale, $1/\delta=20$ & $8/8$ & $23$ & $8/8$ & $120.5$ \\
+    AES-based, tuned in target env. & $5/8$ & $89$ & $6/8$ & $52$ \\
+    AES-based, tuned in bandit & $2/8$ & $35.5$ & $0/8$ & --- \\
+    \quad with pre-swap reference & $1/8$ & $0$ & $1/8$ & $129$ \\
     \bottomrule
   \end{tabular}
 \end{table}
