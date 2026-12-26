@@ -10,13 +10,12 @@ the committed budget:
    Gumbel-top-k selection keeps a controlled all-attack (BR-support) mass in the batch
    even when the conformal score would otherwise starve it; with no floor (the M3
    ``exact_ratio``) the same construction can drive that mass to ~0. This is the
-   constructive ``supp(d_w) >= supp(d^BR)`` guarantee (condition (b) of the theorem),
-   tested directly on a buffer whose rare all-attack transitions the policy scores as
+   support part of Theorem 4.2 (i), tested directly on a buffer whose rare all-attack transitions the policy scores as
    non-conforming.
 3. The ``all_attack_frac`` diagnostic threaded through ``make_train`` is in ``[0, 1]`` and
    is 0 when tracking is off (so the default path pays nothing).
 
-The exact-ratio-vs-ratio-free *return* separation (the full "iff") is a multi-seed,
+The *return* ablation (floor and loss weights, against uniform draws) is a multi-seed,
 higher-variance result and is intentionally left to the script, not asserted here.
 """
 

@@ -221,7 +221,8 @@ def conformal_p_values(
 
     The ``>=`` (rather than ``>``) is the standard conservative convention that makes
     the bound hold with ties; ``+1`` in numerator and denominator counts the test
-    point itself, guaranteeing ``p in (0, 1]`` and exact super-uniformity.
+    point itself, guaranteeing ``p in (0, 1]`` and super-uniformity.
+    That statement averages over the draw of the calibration set.
     """
     n = cal_scores_nN.shape[0]
     # Broadcast compare: (B, 1, N) vs (1, n, N) -> (B, n, N); count over the cal axis.

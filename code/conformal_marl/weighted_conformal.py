@@ -1,7 +1,8 @@
-"""Certified replay -- weighted & non-exchangeable conformal p-values (M6').
+"""P-values under a known shift -- weighted & non-exchangeable conformal p-values (M6').
 
 This module supplies the **finite-sample validity machinery** that the exact-ratio
-replay score was missing. M3 gave two non-conformity scores -- the ratio-free
+replay score was missing. The results are about p-values, not about the value function
+learned from replayed batches; no training run uses these corrections. M3 gave two non-conformity scores -- the ratio-free
 ``A^policy`` and the exact ``A^exact = -log rho`` -- and ranked them with the *plain*
 inductive conformal p-value :func:`conformal_marl.conformal.conformal_p_values`. That
 p-value is only valid when the scored transition is **exchangeable** with the
@@ -10,7 +11,7 @@ other-agent actions ``u_{-a}`` were drawn under the *past* policy ``pi_past`` bu
 being judged under the *current* policy ``pi_cur`` -- a **covariate shift on**
 ``u_{-a}`` with the *known* likelihood ratio ``rho = pi_cur / pi_past``.
 
-Two certified constructions handle the two failure modes:
+Two constructions handle the two failure modes:
 
 1. :func:`weighted_conformal_p_values` -- **weighted conformal under known covariate
    shift** (Tibshirani, Foygel Barber, Candes & Ramdas, NeurIPS 2019). Reweighting
@@ -22,14 +23,14 @@ Two certified constructions handle the two failure modes:
 
 2. :func:`nexcp_p_values` / :func:`nexcp_coverage` -- **non-exchangeable conformal**
    (Barber, Candes, Ramdas & Tibshirani, Annals of Statistics 2023) with fixed
-   **time-decay** weights ``w_i = rho_decay^{(t - i)}``. This is a *certified* version
+   **time-decay** weights ``w_i = rho_decay^{(t - i)}``. This is the conformal counterpart
    of Foerster et al.'s heuristic time-discount of stale replay data: recent
    calibration points count more, and the coverage gap is **bounded** by a weighted
-   total-variation term ``sum_i w_i * ||R_i - R_{n+1}||_TV`` that shrinks to 0 as the
+   total-variation term ``sum_i w~_i * d_TV(R(Z), R(Z^{(i)}))`` (point ``i`` swapped with the test point) that shrinks to 0 as the
    stream stops drifting (so under exchangeability it reduces to the usual guarantee).
 
 Everything is a pure, batched, ``jax.jit`` / ``jax.vmap``-friendly function over a
-leading axis, mirroring :mod:`conformal_marl.conformal`. Small score == more
+leading axis, mirroring :mod:`conformal_marl.conformal`. Large score == more
 non-conforming == staler (same orientation as the rest of the codebase), so a small
 p-value flags a transition the present policy is unlikely to have produced.
 
@@ -182,7 +183,7 @@ def nexcp_p_values(
         w~_i = w_i / (sum_j w_j + 1),   w~* = 1 / (sum_j w_j + 1)
         p    = sum_i w~_i 1{A_i >= A*} + w~*
 
-    This is the certified analogue of a heuristic "discount stale replay data" rule:
+    This is the conformal analogue of a heuristic "discount stale replay data" rule:
     the discount ``rho_decay`` is exactly the NexCP weight, and the resulting coverage
     gap is bounded (see :func:`nexcp_coverage`). Calibration scores must be in
     chronological order (oldest first).
@@ -203,7 +204,7 @@ def nexcp_coverage_bound(rho_decay: float, n: int, tv_drift: chex.Array) -> chex
     variation distances** between the law of the data and the law obtained by swapping
     the test point with calibration point ``i``::
 
-        | P(coverage) - (1 - alpha) |  <=  sum_{i=1..n} w~_i * d_TV( Z , Z^{(i)} )
+        (1 - alpha) - P(coverage)  <=  sum_{i=1..n} w~_i * d_TV( Z , Z^{(i)} )
 
     where ``w~_i = w_i / (sum_j w_j + w*)`` are the normalised weights (test point
     ``w* = 1``) and ``d_TV(Z, Z^{(i)})`` measures how far point ``i`` is from being
@@ -213,6 +214,11 @@ def nexcp_coverage_bound(rho_decay: float, n: int, tv_drift: chex.Array) -> chex
     ``rho_decay < 1`` *shrinks the bound* versus uniform weights -- the formal reason
     time-decay helps under drift.
 
+    The swap moves *two* coordinates. For independent points, ``d_TV(Z, Z^{(i)})`` is at
+    most **twice** the distance between the law of point ``i`` and that of the test point
+    (Lemma 4.3), so passing plain marginal distances omits that factor and does not give
+    a guaranteed bound.
+
     Parameters
     ----------
     rho_decay:
@@ -221,9 +227,8 @@ def nexcp_coverage_bound(rho_decay: float, n: int, tv_drift: chex.Array) -> chex
         Number of calibration points.
     tv_drift:
         ``(n,)`` per-point total-variation drift proxies ``TV_i in [0, 1]`` (oldest
-        first, matching :func:`time_decay_weights`). In the test we use the known TV
-        between the pre- and post-drift sampling laws for points on each side of the
-        change point.
+        first, matching :func:`time_decay_weights`). The test passes the known TV between
+        the pre- and post-drift sampling laws, without the factor 2: a stricter check.
 
     Returns
     -------

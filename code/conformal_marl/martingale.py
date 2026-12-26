@@ -11,6 +11,14 @@ ranked against a *fixed* pre-drift calibration set), but any conditionally
 super-uniform p-value stream is a valid input. This keeps the detector reusable and
 makes its validity testable on purely synthetic streams (see ``tests/test_martingale.py``).
 
+.. note::
+   P-values computed against one *frozen* calibration set are super-uniform only on
+   average over that set, not conditionally on the past, so the Ville bound below does not
+   cover them: with i.i.d. scores, ``delta = 0.05`` and ``n = 320``, false alarms reach
+   0.116 after 3,000 steps (``scripts/frozen_calibration_check.py``, which also checks the
+   margin that restores the bound). RL transitions are dependent as well. The repository's
+   RL experiments use a frozen set without the margin: their ``delta`` is nominal.
+
 The mathematics
 ---------------
 Let ``p_1, p_2, ...`` be the p-value stream. Under ``H0`` each ``p_t`` is

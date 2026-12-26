@@ -1,13 +1,13 @@
-"""HEADLINE EXPERIMENT (M5 P1): detection delay vs the AES baseline at matched false-alarm.
+"""Detection delay of the conformal martingale vs an AES-based detector (M5 P1).
 
-The pivoted paper's centrepiece. We compare two drift detectors on a controlled
-partner-swap, **calibrated to the same false-alarm rate**, and report detection delay:
+We compare two drift detectors on a controlled partner-swap and report detection delay.
+The AES threshold is tuned on null streams to the martingale's achieved false-alarm rate:
 
 * **Conformal test martingale** (ours, ``conformal_marl.martingale`` / ``controller`` Channel
   A): watches the stream of conformal p-values (incoming transitions scored against a
-  *frozen* pre-swap calibration set) and alarms at ``M_t >= 1/delta``. Ville's inequality
-  gives an **anytime** false-alarm guarantee ``P(ever alarm | H0) <= delta`` -- the
-  threshold is fixed a priori, distribution-free.
+  *frozen* pre-swap calibration set) and alarms at ``M_t >= 1/delta``. The
+  threshold is fixed a priori. ``delta`` is nominal: Ville's bound needs conditionally
+  super-uniform p-values, which a frozen calibration set does not give.
 * **AES baseline** (``conformal_marl.aes_baseline``): our honest *reconstruction* of the
   drift signal from arXiv:2601.19624 ("Tracking Drift: Variation-Aware Entropy
   Scheduling"). AES itself is an entropy *scheduler* with **no change-point detection**;
@@ -36,13 +36,13 @@ Honesty
 -------
 Both detectors see the *same* incoming transitions (so the comparison is like-for-like):
 the conformal detector reads their p-values, the AES detector reads their TD errors. We
-report whichever wins on delay. The conformal detector additionally carries the Ville
-guarantee the AES heuristic lacks -- which is the paper's real differentiator even if the
-delays are close. Any miss, tie, or AES win is reported as-is.
+report whichever wins on delay. Any miss, tie, or AES win is reported as-is: on
+Overcooked the AES-based detector tuned there is faster on the seeds it detects (median
+22 vs 120 steps) but detects fewer of them (5/8 vs 7/8).
 
 Outputs
 -------
-* ``code/results/m5_detection_vs_aes.png`` (committed figure: matched-false-alarm bar +
+* ``code/results/m5_detection_vs_aes.png`` (committed figure: AES threshold tuning +
   detection-delay distributions).
 * ``code/outputs/m5_detection_benchmark.json`` (gitignored raw numbers).
 * A printed summary with the achieved Simu false-alarm rates (matched?) and the Overcooked
@@ -321,7 +321,7 @@ def detection_delay_env(calib, delta, seeds, pre_len, post_len, env_name,
                         hidden_dim=None, label=None, **env_kwargs):
     """Per-seed detection delays for both detectors on a controlled partner swap.
 
-    Env-agnostic core of the headline experiment (used for Overcooked *and* MPE
+    Env-agnostic core of the experiment (used for Overcooked *and* MPE
     ``simple_spread``). Uses the matched AES threshold/reference from the Simu calibration.
     For each seed: train a short policy on ``env_name``, swap the partner block at
     ``pre_len`` to the learner's least-likely action (reusing the M4 swap infra), build
@@ -516,10 +516,10 @@ def plot_benchmark(calib, oc, delta, out_png: Path):
                label=f"conformal achieved ({calib['fa_conf']:.3f})")
     ax.axhline(delta, color="gray", ls=":", lw=1.2, label=rf"nominal $\delta={delta}$")
     ax.axvline(calib["aes_threshold"], color="black", ls="-.", lw=1.2,
-               label=f"matched z={calib['aes_threshold']:.1f}")
+               label=f"tuned z={calib['aes_threshold']:.1f}")
     ax.set_xlabel("AES detector z-threshold")
     ax.set_ylabel("H0 false-alarm rate (Simu)")
-    ax.set_title("(a) Matched-false-alarm calibration\n(Simultaneous-Attack H0 lab)")
+    ax.set_title("(a) AES threshold tuning\n(null streams, Simultaneous-Attack)")
     ax.legend(fontsize=7, loc="upper right")
     ax.grid(alpha=0.25)
 
@@ -560,9 +560,9 @@ def plot_benchmark(calib, oc, delta, out_png: Path):
                 patch.set_alpha(0.6)
         ax.set_xticks(positions)
         ax.set_xticklabels(labels, fontsize=8)
-        ax.set_ylabel("detection delay (steps after swap)  [#detected/seeds]")
-        ax.set_title(f"(b) Detection delay, {env_label}\n(matched false-alarm, "
-                     f"{len(oc['seeds'])} seeds)")
+        ax.set_ylabel("delay (steps after swap)")
+        ax.set_title(f"(b) Detection delay, {env_label}\n"
+                     f"({len(oc['seeds'])} seeds)")
         ax.grid(alpha=0.25, axis="y")
     else:
         ax.text(0.5, 0.5, "Overcooked skipped", ha="center", va="center")
@@ -580,15 +580,14 @@ def plot_benchmark(calib, oc, delta, out_png: Path):
                    label=r"conformal threshold $\log(1/\delta)$")
         ax2 = ax.twinx()
         ax2.plot(steps, np.array(ex["aes_stat_native"]), color="#55A868", lw=1.4, alpha=0.9,
-                 label="AES statistic (oc-native)")
+                 label="AES statistic (native)")
         ax2.axhline(oc["aes_threshold_oc_native"], color="#55A868", ls="--", lw=1.0,
                     label=f"AES native threshold z={oc['aes_threshold_oc_native']:.1f}")
         ax.axvline(cp, color="black", ls=":", lw=1.5, label=f"swap (step {cp})")
         ax.set_xlabel("stream step (incoming transition)")
         ax.set_ylabel(r"conformal $\log M_t$", color="#4C72B0")
-        ax2.set_ylabel("AES z-statistic", color="#DD8452")
-        ax.set_title("(c) Example seed-0 traces: conformal wealth vs AES proxy "
-                     "(both at matched false-alarm)")
+        ax2.set_ylabel("AES z-statistic", color="#55A868")
+        ax.set_title("(c) Seed-0 traces: conformal wealth and AES statistic")
         lines1, lab1 = ax.get_legend_handles_labels()
         lines2, lab2 = ax2.get_legend_handles_labels()
         ax.legend(lines1 + lines2, lab1 + lab2, fontsize=7, loc="upper left")
@@ -596,8 +595,8 @@ def plot_benchmark(calib, oc, delta, out_png: Path):
     else:
         ax.text(0.5, 0.5, "Overcooked skipped", ha="center", va="center")
 
-    fig.suptitle(f"Anytime-valid conformal drift detection vs AES heuristic at matched "
-                 f"false-alarm ({env_label})", fontsize=12, y=0.99)
+    fig.suptitle(f"Conformal martingale and AES-based detector ({env_label})",
+                 fontsize=12, y=0.99)
     fig.tight_layout(rect=[0, 0, 1, 0.97])
     out_png.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_png, dpi=150)
@@ -618,11 +617,26 @@ def main() -> None:
     )
     ap.add_argument("--no-heavy", "--no-overcooked", dest="no_heavy", action="store_true",
                     help="Simu false-alarm lab only (skip the heavy-env detection run)")
+    ap.add_argument("--replot", type=Path, default=None, metavar="JSON",
+                    help="redraw the figure from a stored run instead of running it")
     args = ap.parse_args()
 
     os.environ.setdefault("JAX_PLATFORMS", "cpu")
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     OUTPUTS_DIR.mkdir(parents=True, exist_ok=True)
+
+    fig_name = "m8_detection_mpe.png" if args.env == "mpe" else "m5_detection_vs_aes.png"
+    fig = RESULTS_DIR / fig_name
+    if args.replot is not None:
+        stored = json.loads(args.replot.read_text())
+        # Runs stored before M8 use the key "overcooked".
+        heavy = stored["heavy"] if "heavy" in stored else stored["overcooked"]
+        stored_env = stored.get("env", "overcooked")
+        if stored_env != args.env:
+            ap.error(f"{args.replot} holds env={stored_env!r}, not --env {args.env}")
+        plot_benchmark(stored["calibration"], heavy, stored["delta"], fig)
+        print(f"figure -> {fig}")
+        return
 
     calib = calibrate_on_simu(args.delta, args.n_h0, args.h0_len, args.seed)
 
@@ -643,8 +657,6 @@ def main() -> None:
                 calib, args.delta, seeds, pre_len=150, post_len=300
             )
 
-    fig_name = "m8_detection_mpe.png" if args.env == "mpe" else "m5_detection_vs_aes.png"
-    fig = RESULTS_DIR / fig_name
     plot_benchmark(calib, oc, args.delta, fig)
     print(f"\nfigure -> {fig}")
 
@@ -656,7 +668,7 @@ def main() -> None:
     # Printed summary.
     print("\n================= SUMMARY =================")
     print(f"Simu false-alarm budget (delta={args.delta}):")
-    print(f"  conformal achieved : {calib['fa_conf']:.4f}  (Ville bound delta={args.delta})")
+    print(f"  conformal achieved : {calib['fa_conf']:.4f}  (nominal delta={args.delta})")
     print(f"  AES matched (z={calib['aes_threshold']:.2f}) : {calib['fa_aes_matched']:.4f}")
     if oc is not None:
         nc, mc, ac = _delay_stats(oc["conf_delays"])

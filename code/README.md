@@ -86,7 +86,7 @@ uv run python scripts/train.py --env both
 ## M4 — conformal drift-detection martingale
 
 `conformal_marl.martingale` implements the paper's Algorithm 2: an *anytime-valid*
-sequential test that consumes a stream of conformal p-values and alarms when the
+sequential test (for conditionally super-uniform p-values) that consumes a stream of conformal p-values and alarms when the
 perceived environment has **drifted**. It is **score-agnostic** (takes p-values, not
 transitions), so the same detector works for any conditionally super-uniform stream.
 
@@ -101,7 +101,9 @@ transitions), so the same detector works for any conditionally super-uniform str
   are carried through a `jax.lax.scan`; the mixture is `logsumexp(L_t^ε)−ln(n_grid)`. This
   is numerically stable (`M_t` overflows float under strong drift; `log M_t` stays finite)
   and fully `jit`/`vmap`-able.
-- **Ville's inequality + reset.** Under the null, `P(sup_t M_t ≥ 1/δ) ≤ δ`. The detector
+- **Ville's inequality + reset.** If the p-values are conditionally super-uniform under the
+  null, `P(sup_t M_t ≥ 1/δ) ≤ δ`. A *frozen* calibration set does not ensure that condition,
+  so δ is nominal in the RL experiments (`scripts/frozen_calibration_check.py`). The detector
   **alarms** when `M_t ≥ 1/δ`, then resets `M←1` (via `lax.cond` inside the scan) to
   re-arm for the next change point.
 

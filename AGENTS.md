@@ -17,11 +17,11 @@ its figures. See [`README.md`](README.md) for the project overview and
 These look like bugs and are not. They are the paper's actual findings.
 
 1. **Conformal *selection* collapsing on Simultaneous-Attack is intentional.** Filtering
-   replay toward currently-compatible transitions *starves exploration* and is
-   null-to-negative; this is the **support-starvation theorem** (Theorem 4.2) and the
-   paper's rigorous centerpiece, not a regression. Do **not** try to make `conformal_policy`
-   / `exact_ratio` selection "win" on Simu. The headline is **detection + certified replay**;
-   selection is the reframed negative.
+   replay by rank toward currently-compatible transitions collapses on 6-7 of 32 seeds,
+   while uniform replay never does; it is a finding, not a regression. Do **not** try to make
+   `conformal_policy` / `exact_ratio` selection "win" on Simu. Theorem 4.2 explains how
+   reweighting can fail (lost support, or a distorted partner law). It is **not** an "iff":
+   the exact ratio and a support floor are not each necessary.
 2. **The detection benchmark rejecting action-masked envs (SMAX) is by design.** It raises
    `NotImplementedError` for masked envs because the fixed scripted-partner intervention and
    all-ones mask assume a state-independent action set. A mask-aware intervention is future
@@ -31,6 +31,17 @@ These look like bugs and are not. They are the paper's actual findings.
    proxy so the comparison exists at all. Don't "correct" it toward a detector AES never had.
 
 If you think one of these is wrong, raise it with the user rather than silently changing it.
+
+## Claims to keep out of the paper and docs
+
+These were checked and are false. Do not reintroduce them.
+
+- "The martingale detects drift faster than AES": on Overcooked the AES-based detector is
+  faster (median 22 vs 120 steps) on the seeds it detects.
+- "Anytime false-alarm guarantee" for the RL experiments: they use a frozen calibration set
+  without the margin, so δ is nominal (`code/scripts/frozen_calibration_check.py`).
+- "Detection certifies the replay correction" or "certified replay": Lemma 4.3 does not
+  show it, and no training run uses the corrected p-values.
 
 ## Building the paper
 
@@ -95,6 +106,6 @@ and may drop the `m<milestone>_` prefix. The paper's `\graphicspath` includes `{
 Persistent notes live in
 `/Users/arnaud/.codex/memories/`
 (indexed by `MEMORY.md`). Key entries: the paper direction, the JAX implementation plan, the
-results summary, and the research-directions verdicts behind the detection/certified-replay
-pivot. Memories are point-in-time — verify file:line claims against current code before relying
-on them.
+results summary, and the research-directions verdicts behind the move
+away from selection. Memories are point-in-time — verify file:line claims against current
+code before relying on them.

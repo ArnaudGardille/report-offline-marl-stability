@@ -23,27 +23,32 @@ ratio-free `−log π_cur` score when only the current policies can be queried, 
 learned model-based surprise score when the policies cannot be queried at all. From
 that one score, three uses follow.
 
-## Three contributions
+## What the paper shows
 
-1. **Theory — when selection starves.** The value off-policy MARL targets is a *perceived
-   best-response* value. Reweighting replay toward currently-compatible transitions
-   computes the best response of a **support-starved** perceived MDP, which coincides with
-   the true best response only when the weights equal the exact importance ratio *and* the
-   reweighted support covers the best-response support. Naively **filtering** for
-   compatibility violates both and can move the fixed point away from the optimum by
-   starving exploration (Theorem 4.2). We confirm this empirically — it is a deliberate
-   **negative result**, not a bug.
-2. **Certified replay.** Where the importance ratio is available, ρ-weighted conformal
-   p-values restore calibration against the current law; where it is not, time-decay
-   (NexCP) weights give a one-sided coverage guarantee that decays gracefully with the
-   total-variation drift. Either way the replay batch is **certified** under quantified
-   drift, not filtered.
-3. **Detection (the headline).** A conformal **test martingale** flags when the perceived
-   environment has drifted, with an *anytime* false-alarm guarantee via Ville's inequality,
-   and drives a **two-channel controller** whose frozen alarm channel preserves the
-   guarantee while an adaptive channel reads the drift rate. On a standard cooperative
-   benchmark it detects co-learner drift faster than a TD-error heuristic (AES) at matched
-   false-alarm, and the same martingale *certifies* the replay correction (Lemma 4.3).
+1. **Selection can backfire.** Reweighting replay changes two things: which state-action
+   pairs keep support, and which partner behaviour each action is evaluated against
+   (Theorem 4.2). Exact importance ratios recover the current partners; a compatibility
+   filter in general does not. On Simultaneous-Attack, rank-based selection collapses on
+   6-7 of 32 seeds unless a support floor *and* ratio weights are added. Uniform replay
+   never collapses. This is a deliberate **negative result**, not a bug.
+2. **Valid p-values under a known shift.** Where the importance ratio is available,
+   ρ-weighted conformal p-values are valid under the current law; where it is not,
+   time-decay (NexCP) weights bound the coverage loss by the total-variation drift. We
+   check both on synthetic score streams. They say nothing about the learned value
+   function, and no training run uses them.
+3. **Detection.** A conformal **test martingale** flags drift of the perceived environment.
+   Ville's anytime false-alarm bound needs conditionally valid p-values, which a frozen
+   calibration set does not give; the paper states a margin that restores the bound for
+   i.i.d. scores. The experiments run without it, so their δ is nominal. After an abrupt
+   scripted partner swap:
+
+   | Detector | MPE: detected, median delay | Overcooked: detected, median delay |
+   | --- | --- | --- |
+   | Martingale, 1/δ = 20 | 8/8, 25.5 | 7/8, 120 |
+   | AES-based, tuned in the target env | 6/8, 86 | 5/8, 22 |
+
+   Neither is uniformly faster. The martingale's delay grows with the calm period before
+   the swap. Flushing the buffer on an alarm did not improve return.
 
 ## Environment suite
 
@@ -52,10 +57,10 @@ Implemented on an Independent Q-Learning (IQL) backbone via a central env factor
 
 | Env | Role |
 | --- | --- |
-| **Simultaneous-Attack** (custom) | diagnostic / martingale false-alarm lab; isolates co-learner non-stationarity in a single-state bandit |
-| **MPE `simple_spread`** | primary drift-detection testbed (JaxMARL-native): the partner-swap detection headline and the return-recovery study both run here |
-| **SMAX** | action-masked env (ratio loses support); used for training/selection — the current fixed-intervention detection benchmark guards masked envs out (see below) |
-| **Overcooked** | partner-swap intervention corroborating the detection result at a smaller training budget |
+| **Simultaneous-Attack** (custom) | diagnostic bandit and null-stream lab; isolates co-learner non-stationarity in a single-state bandit |
+| **MPE `simple_spread`** | primary drift-detection testbed (JaxMARL-native): the partner-swap detection and return-recovery studies both run here |
+| **SMAX** | action-masked env; supported by the training code, no result reported in the paper — the detection benchmark guards masked envs out (see below) |
+| **Overcooked** | second detection testbed, at a smaller training budget |
 
 ## Repository layout
 
@@ -100,9 +105,10 @@ below). From `code/`:
 uv sync                       # create .venv and install pinned deps
 uv run pytest -q              # full toolchain + scientific validity suite
 
-# headline experiments (CPU-smoke scale; GPU for full scale — see code/RUN_ON_GPU.md)
+# main experiments (CPU-smoke scale; GPU for full scale — see code/RUN_ON_GPU.md)
 uv run python scripts/run_benchmark.py --env overcooked --experiment detection --smoke
-uv run python scripts/support_starvation.py        # the support-starvation centerpiece
+uv run python scripts/support_starvation.py        # selection ablation
+uv run python scripts/frozen_calibration_check.py  # false alarms with a frozen calibration set
 uv run python scripts/drift_demo.py                # martingale fires after a known swap
 ```
 
@@ -123,9 +129,10 @@ forward again. Full rationale in [`code/README.md`](code/README.md#why-jax-is-pi
 Committed camera-ready figures live in [`code/results/`](code/results/) and feed the
 paper's §5:
 
-- `m6_support_starvation_collapse.png` — selection starves exploration on Simu (Theorem 4.2)
-- `m8_detection_mpe.png`, `m5_detection_vs_aes.png` — detection beats the AES heuristic at matched false-alarm
-- `m_calibration_pvalues*.png` — conformal p-values are conservatively super-uniform under H₀
+- `m6_support_starvation_collapse.png`, `m6_support_starvation_iff.png` — rank selection collapses on some Simu seeds; which ingredient avoids it
+- `m8_detection_mpe.png`, `m5_detection_vs_aes.png` — detection delays of the martingale and the AES-based detector
+- `recovery_MPE_simple_spread_v3_scripted_full.png` — forgetting on an alarm does not improve return
+- `m_calibration_pvalues*.png` — conformal p-values on null streams: conservative and heavily tied (not used in the paper)
 
 ## Status
 
@@ -138,14 +145,13 @@ the scripted benchmark (the current one guards masked envs out — see the note 
 
 ## Citation
 
-If you use this work, please cite the paper:
+If you use this work, please cite the preprint:
 
 ```bibtex
-@inproceedings{conformalreplay_marl,
+@unpublished{conformalreplay_marl,
   title     = {Conformal Replay for Off-Policy Multi-Agent Reinforcement Learning},
   author    = {Gardille, Arnaud and Lahire, Thibault},
-  booktitle = {Proc. of the International Conference on Autonomous Agents and Multiagent Systems (AAMAS)},
   year      = {2026},
-  note      = {Under review}
+  note      = {Preprint}
 }
 ```

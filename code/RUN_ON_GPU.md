@@ -75,7 +75,7 @@ install cell. `jax.devices()` should list a `cuda`/`gpu` device.
 budgets (the `SCALE` table in that file). The two camera-ready commands are:
 
 ```bash
-# Overcooked detection (anytime-valid conformal martingale vs AES at matched false-alarm)
+# Overcooked detection (conformal martingale vs AES-based detector)
 python scripts/run_benchmark.py --env overcooked --experiment detection --full --layout cramped_room
 python scripts/run_benchmark.py --env overcooked --experiment detection --full --layout asymm_advantages
 ```
@@ -83,12 +83,12 @@ python scripts/run_benchmark.py --env overcooked --experiment detection --full -
 Detection requires an unmasked / fixed-action-set env (see the SMAX note above), so
 Overcooked is the heavy detection env. Selection ablations (`--experiment selection`) work
 the same way; on the easily-learned envs selection is expected to be neutral-to-slower (see
-the `ablation.py` docstring), so detection is the headline.
+the `ablation.py` docstring).
 
 Each run writes:
 
 - `code/results/m8_<env>_<layout>_detection_full.png` — committed-style figure
-  (matched-false-alarm calibration, detection-delay distributions, example traces).
+  (AES threshold tuning, detection-delay distributions, example traces).
 - `code/outputs/m8_<env>_<layout>_detection_full.json` — raw numbers (gitignored).
 
 ## Approximate GPU cost
@@ -104,8 +104,8 @@ budgets in the `SCALE` table down (or up) for your session.
 `scripts/recovery_benchmark.py` asks the decisive control question: after a co-learner
 drift, does driving the replay buffer from the drift detector (flush-on-alarm + Channel-B
 half-life) recover **return** faster than a static buffer? On **MPE `simple_spread` (CPU)**
-the verdict is a clean **negative** — forgetting worsens post-drift return (an empirical
-temporal analogue of support loss; see §5 of the paper). Overcooked is the
+it does **not**: final return is lower than with a static buffer in both runs (−1.28 ± 0.31
+and −0.90 ± 0.44), while the AUC difference is not reproduced (see §5 of the paper). Overcooked is the
 higher-coordination check, where partner
 conventions matter more, but its sparse reward needs a real training budget: **at CPU-smoke
 scale the pretrained policy never learns the task (returns stay ~0), so a meaningful

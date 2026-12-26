@@ -1,6 +1,6 @@
 """Fast synthetic tests for the reconstructed AES drift detector (``conformal_marl.aes_baseline``).
 
-The AES baseline is the heuristic counterpart in the headline detection benchmark, so its
+The AES baseline is the heuristic counterpart in the detection benchmark, so its
 proxy + detector are exercised on synthetic **TD-error** streams (no environment, fast):
 
 1. The smoothed proxy (EMA of the trailing 0.9-quantile of ``|TD error|``) **rises after a

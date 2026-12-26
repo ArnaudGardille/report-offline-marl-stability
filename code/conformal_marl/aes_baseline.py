@@ -5,7 +5,7 @@ This is the **honest reconstruction** of the AES drift signal from
     Wang, Xia, Chen, Liu, "Tracking Drift: Variation-Aware Entropy Scheduling for
     Non-Stationary Reinforcement Learning", arXiv:2601.19624 (Jan 2026),
 
-used as the heuristic counterpart to our conformal test martingale in the headline
+used as the heuristic counterpart to our conformal test martingale in the
 detection experiment (``scripts/detection_benchmark.py``).
 
 What AES actually is (and is not)
@@ -40,16 +40,17 @@ the scheduler's proxy.
 
 The scientific contrast (the paper's claim)
 -------------------------------------------
-* Our conformal martingale fires at ``M_t >= 1/delta`` and Ville's inequality gives an
-  **anytime** false-alarm guarantee ``P(ever alarm | H0) <= delta`` -- the threshold is
-  ``1/delta``, known a priori, distribution-free, and valid for any stopping time.
-* The AES-proxy detector has **no such guarantee**. Its threshold is a free knob with no
+* Our conformal martingale fires at ``M_t >= 1/delta``, a threshold fixed a priori. For
+  conditionally super-uniform p-values, Ville's inequality gives the **anytime** bound
+  ``P(ever alarm | H0) <= delta``. The benchmark uses a frozen calibration set, for which
+  that condition fails, so ``delta`` is nominal there (see
+  :mod:`conformal_marl.martingale`).
+* The AES-proxy detector has **no such bound**. Its threshold is a free knob with no
   analytic false-alarm control; we *must* calibrate it empirically on H0 streams, and
   that calibration is distribution-specific (a threshold tuned on one environment's
-  TD-error scale does not transfer). The benchmark holds the achieved H0 false-alarm
-  *equal* for both detectors and then compares detection delay -- so any delay difference
-  is a like-for-like comparison, and the martingale additionally carries the guarantee
-  the heuristic lacks.
+  TD-error scale does not transfer). The benchmark tunes it on null streams, either in
+  the bandit or in the target environment, and reports both. Neither detector is uniformly
+  faster: tuned on Overcooked, the AES-based one is faster on the seeds it detects.
 
 This module is deliberately p-value-free and martingale-free: it consumes a stream of
 **TD errors** (the quantity AES uses) and produces the AES proxy + the reconstructed

@@ -86,8 +86,8 @@ class SamplerContext:
     # uniform floor, used by the support-floored samplers below. ``support_floor in
     # [0, 1)``: the per-transition selection probability is mixed
     # ``(1 - f) * conformal + f * uniform``, so every in-buffer transition keeps
-    # selection mass >= f / L. This is the constructive ``supp(d_w) >= supp(d^BR)``
-    # guarantee of the support-starvation theorem (condition (b)). ``0.0`` -> the M3
+    # selection mass >= f / L: selection never removes a buffered pair from the support
+    # (Theorem 4.2 (i)). It cannot add pairs the buffer lacks. ``0.0`` -> the M3
     # samplers' pure top-p selection (no floor). Static (controls a traced computation
     # but is itself a Python float).
     support_floor: float = struct.field(pytree_node=False, default=0.0)
@@ -267,21 +267,19 @@ def exact_ratio_sampler(
 
 
 # ------------------------------------------------------------------------ M6'
-# Support-floored conformal selection -- the constructive side of the
-# support-starvation theorem. The M3 selectors above drive the all-attack mass to 0
-# because those rare transitions get tiny p-values and the pure top-p Gumbel subsample
-# never keeps them (support starvation, condition (b) of the theorem violated). These
-# samplers add an epsilon-mixing **support floor**: the selection distribution is
-# ``(1 - f) * softmax(conformal log-p) + f * uniform``, so every in-buffer transition --
-# including all-attack -- retains selection probability >= f / L. That guarantees
-# ``supp(d_w) >= supp(d_buffer) >= supp(d^BR)``.
+# Support-floored conformal selection. On some seeds the M3 selectors above drive the
+# all-attack mass to 0: those transitions get small p-values and the pure top-p Gumbel
+# subsample drops them. These samplers add an epsilon-mixing **support floor**: the
+# selection distribution is ``(1 - f) * softmax(conformal log-p) + f * uniform``, so every
+# in-buffer transition -- including all-attack -- keeps selection probability >= f / L.
 #
-# Condition (a) of the theorem -- weights must be the *exact* importance ratio rho -- is
-# the second knob, the loss weighting:
+# The loss weighting is the second knob:
 #   * ``exact_ratio_floor``  : weights = rho_a = exp(-A^exact_a) (exact IS correction);
 #   * ``policy_floor``       : weights = the ratio-free p-values (NOT rho).
-# Together with the floor on/off this lets the demo pin the "iff": only
-# exact-rho + floor recovers the best response; dropping either collapses.
+#
+# On Simultaneous-Attack (N=3, 32 seeds) rank selection collapses on 6-7 seeds unless the
+# floor AND the rho weights are both present. Neither is necessary in general: uniform
+# replay, with or without rho weights, never collapses (paper, Table 1).
 
 
 def _floored_log_select_weights(
@@ -293,7 +291,7 @@ def _floored_log_select_weights(
     returns ``log( (1 - f) * softmax(log_p_L) + f * (1/L) )`` -- the log-weights whose
     Gumbel-top-k draws from the **epsilon-mixed** selection distribution. With ``f > 0``
     every transition has weight ``>= f / L`` so no transition can be starved out of the
-    batch (the support-floor guarantee). ``f = 0`` returns ``log_p_L`` unchanged (a
+    batch. ``f = 0`` returns ``log_p_L`` unchanged (a
     monotone shift of softmax has identical Gumbel-top-k law), i.e. the M3 behaviour.
     """
     if floor <= 0.0:
@@ -318,14 +316,12 @@ def _conformal_select_floor(
 ) -> tuple[Transition, chex.Array, dict]:
     """Support-floored conformal selection with selectable loss weighting.
 
-    Same LaBER skeleton as :func:`_conformal_select`, with two changes that realise the
-    theorem's two conditions:
+    Same LaBER skeleton as :func:`_conformal_select`, with two changes:
 
-    * **Selection** uses :func:`_floored_log_select_weights` with ``ctx.support_floor``
-      (condition (b): guaranteed support coverage).
+    * **Selection** uses :func:`_floored_log_select_weights` with ``ctx.support_floor``.
     * **Weighting** is either the exact importance ratio ``rho_a = exp(-A^exact_a)``
-      (``rho_weights=True``; condition (a)) or the ratio-free p-values
-      (``rho_weights=False``; the "drop the exact ratio" ablation).
+      (``rho_weights=True``) or the ratio-free p-values (``rho_weights=False``; the
+      "drop the exact ratio" ablation).
     """
     from conformal_marl.conformal import (
         conformal_p_values,
@@ -377,12 +373,12 @@ def exact_ratio_floor_sampler(
     ctx: SamplerContext,
     batch_size: int,
 ) -> tuple[Transition, chex.Array, dict]:
-    """Exact-ratio score + support floor + exact-rho loss weights (both theorem conditions).
+    """Exact-ratio score + support floor + exact-rho loss weights.
 
-    The *recovering* configuration of the support-starvation theorem: conformal selection
-    floored so the best-response support is never starved (condition (b)) **and** the loss
-    reweighted by the exact importance ratio ``rho`` (condition (a)). The demo shows this
-    recovers the true best response on Simultaneous-Attack (return -> 1).
+    The only rank-selection variant that never collapses on Simultaneous-Attack (0/32
+    seeds). It repairs rank selection; it does not beat uniform replay, which never
+    collapses either. Selection still reweights by rank, so the loss is not an unbiased
+    importance-sampling estimate.
     """
     from conformal_marl.conformal import exact_scores
 
@@ -401,10 +397,9 @@ def policy_floor_sampler(
 ) -> tuple[Transition, chex.Array, dict]:
     """Ratio-free score + support floor, but ratio-free (NOT rho) loss weights.
 
-    The "drop the exact ratio" ablation: the support floor is present (condition (b)
-    holds) but the weights are the ratio-free p-values, so condition (a) fails. Per the
-    theorem this should still miss the true best response -- isolating that the support
-    floor alone is not sufficient; the exact ratio is also required.
+    The "drop the exact ratio" ablation: the support floor is present but the weights are
+    the ratio-free p-values. It still collapses on 6/32 Simultaneous-Attack seeds: under
+    rank selection the floor alone is not enough.
     """
     from conformal_marl.conformal import policy_scores
 

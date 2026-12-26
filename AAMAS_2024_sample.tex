@@ -802,6 +802,29 @@ general requirements: \textsc{uniform} replay, which applies no correction at al
 reaches the optimum. In this game we found no
 benefit of selection over uniform replay.
 
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.84\linewidth]{m6_support_starvation_collapse.png}
+  \caption{Final return against the final share of all-attack transitions in the
+  trained batch (Simultaneous-Attack, one point per run, $16$ seeds per sampler,
+  slightly jittered). Collapsed runs have no all-attack transition left. Both axes are
+  outcomes of the same run.}
+  \label{fig:starv}
+  \Description{Scatter plot: all uniform runs have return one; four runs of each
+  rank-selection sampler sit at zero share and zero return.}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.92\linewidth]{m6_support_starvation_iff.png}
+  \caption{Final return and collapse counts for the first set of $16$ seeds of
+  Table~\ref{tab:ablation}. Uniform draws never collapse, with or without $\rho$
+  weights. Rank selection collapses unless both a floor and $\rho$ weights are added.}
+  \label{fig:starv-iff}
+  \Description{Bar chart of final return for six samplers; three reach 1.0 and three
+  reach 0.75.}
+\end{figure}
+
 \begin{table}[t]
   \caption{Collapsed seeds on Simultaneous-Attack ($N=3$, two sets of $16$ seeds).
   With $p$ weights, the exact score is used without a floor and the ratio-free score
@@ -923,29 +946,6 @@ says nothing about a corrective reweighting arm, which it does not include.
 
 \begin{figure}[t]
   \centering
-  \includegraphics[width=0.84\linewidth]{m6_support_starvation_collapse.png}
-  \caption{Final return against the final share of all-attack transitions in the
-  trained batch (Simultaneous-Attack, one point per run, $16$ seeds per sampler,
-  slightly jittered). Collapsed runs have no all-attack transition left. Both axes are
-  outcomes of the same run.}
-  \label{fig:starv}
-  \Description{Scatter plot: all uniform runs have return one; four runs of each
-  rank-selection sampler sit at zero share and zero return.}
-\end{figure}
-
-\begin{figure}[t]
-  \centering
-  \includegraphics[width=0.92\linewidth]{m6_support_starvation_iff.png}
-  \caption{Final return and collapse counts for the first set of $16$ seeds of
-  Table~\ref{tab:ablation}. Uniform draws never collapse, with or without $\rho$
-  weights. Rank selection collapses unless both a floor and $\rho$ weights are added.}
-  \label{fig:starv-iff}
-  \Description{Bar chart of final return for six samplers; three reach 1.0 and three
-  reach 0.75.}
-\end{figure}
-
-\begin{figure}[t]
-  \centering
   \includegraphics[width=0.92\linewidth]{m8_detection_mpe.png}
   \caption{Drift detection on MPE \texttt{simple\_spread} after a scripted partner swap
   at step $80$. (a)~AES threshold tuning on null bandit streams. (b)~Delays of the
@@ -1028,10 +1028,10 @@ The optimal Bellman operator \eqref{eq:bellman} maps an \emph{arbitrary} $Q$ to 
 new function (it uses $Q$ on the right-hand side, not $Q^*$). It is a
 $\gamma$-contraction in $\lVert\cdot\rVert_\infty$:
 \begin{align*}
-\big|(\Bop^*Q_1)(s,a)-(\Bop^*Q_2)(s,a)\big|
-&=\gamma\Big|\mathbb{E}_{s'}\big[\textstyle\max_{a'}Q_1(s',a')-\max_{a'}Q_2(s',a')\big]\Big|\\
-&\le\gamma\,\mathbb{E}_{s'}\big[\textstyle\max_{a'}|Q_1(s',a')-Q_2(s',a')|\big]\\
-&\le\gamma\,\lVert Q_1-Q_2\rVert_\infty,
+&\big|(\Bop^*Q_1)(s,a)-(\Bop^*Q_2)(s,a)\big|\\
+&\quad=\gamma\Big|\mathbb{E}_{s'}\big[\textstyle\max_{a'}Q_1(s',a')-\max_{a'}Q_2(s',a')\big]\Big|\\
+&\quad\le\gamma\,\mathbb{E}_{s'}\big[\textstyle\max_{a'}|Q_1(s',a')-Q_2(s',a')|\big]\\
+&\quad\le\gamma\,\lVert Q_1-Q_2\rVert_\infty,
 \end{align*}
 using $|\max_x f(x)-\max_x g(x)|\le\max_x|f(x)-g(x)|$. Hence
 $\lVert\Bop^*Q_1-\Bop^*Q_2\rVert_\infty\le\gamma\lVert Q_1-Q_2\rVert_\infty$ with
@@ -1048,10 +1048,11 @@ into the perceived kernel $P^{\pi_{-a}}$ and reward $\bar r^{\pi_{-a}}$, reducin
 to which Appendix~\ref{app:contraction} applies verbatim. Its fixed point
 $\Qbr(\cdot;\pi_{-a})$ is the best response of $a$ to $\pi_{-a}$. The MARL Bellman
 optimality equation
-\[
+\begin{multline*}
 \Qbr(s,u_a;\picur)=
-\mathbb{E}_{\uma\sim\picur}\Big[r_a(s,\mathbf{u})+\gamma\sum_{s'}\mathcal{T}(s'\mid s,\mathbf{u})\max_{u_a'}\Qbr(s',u_a';\picur)\Big]
-\]
+\mathbb{E}_{\uma\sim\picur}\Big[r_a(s,\mathbf{u})\\
++\gamma\sum_{s'}\mathcal{T}(s'\mid s,\mathbf{u})\max_{u_a'}\Qbr(s',u_a';\picur)\Big]
+\end{multline*}
 must be read as a best-response value \emph{conditional on the current others'
 policies}, under the quasi-stationary approximation that they are held fixed
 during the update---not as a joint-optimal or equilibrium value.

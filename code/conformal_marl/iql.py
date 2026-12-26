@@ -119,9 +119,8 @@ class IQLConfig:
     # M6' support floor: epsilon-mixing of the conformal *selection* distribution with a
     # uniform floor (only used by the ``*_floor`` samplers). 0.0 -> no floor (the M3
     # samplers' pure top-p selection). A value f in (0, 1) guarantees every in-buffer
-    # transition keeps selection mass >= f / L, i.e. supp(d_w) >= supp(d^BR) -- the
-    # constructive support condition of the support-starvation theorem. Ignored by
-    # samplers that do not read it.
+    # transition keeps selection mass >= f / L, so selection never removes a buffered
+    # pair from the support (Theorem 4.2 (i)). Ignored by samplers that do not read it.
     support_floor: float = 0.0
 
     # --- evaluation ---
